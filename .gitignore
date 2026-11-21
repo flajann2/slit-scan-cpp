@@ -1,11 +1,20 @@
 build/
+build-debug/
 compile
 CMakeFiles/
 .cache/
 slitscan.yaml
+dist/
+
+# build artifacts for other distros
+build-mint/
+build-ubuntu/
+build-manjaro/
+build-fedora/
 
 # Flatpak build output
 build-flatpak/
+build-flatpak-repo/
 .flatpak-builder/
 *.flatpak
 
@@ -13,13 +22,4 @@ build-flatpak/
 packaging/aur/*/*
 !packaging/aur/*/PKGBUILD
 
-# Flatpak build output
-build-flatpak/
-.flatpak-builder/
-*.flatpak
-
-# makepkg output: keep only the PKGBUILD
-packaging/aur/*/*
-!packaging/aur/*/PKGBUILD
-docs/images/promo.mp4
 docs/images/*.mp4

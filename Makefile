@@ -46,6 +46,10 @@ FLATPAK_REPO  := build-flatpak-repo
 # The module in the manifest that builds our own code; see flatpak-shell.
 FLATPAK_MODULE ?= $(PKG_NAME)
 FLATPAK_KEEP  := $(if $(KEEP),--keep-build-dirs,)
+# Flathub's build service mirrors screenshots here and commits them as a
+# screenshots/<arch> ref; flatpak-repo does the same so the repo lint agrees.
+FLATPAK_MEDIA := https://dl.flathub.org/media
+FLATPAK_ARCH  ?= $(shell flatpak --default-arch)
 # The runtime the manifest asks for, so flatpak-deps installs that one.
 FLATPAK_RUNTIME := $(shell sed -nE "s/^runtime-version: *'?([^']+)'?.*/\1/p" $(FLATPAK_YML))
 
@@ -179,7 +183,14 @@ flatpak-uninstall: ## Remove the installed Flatpak
 
 flatpak-repo: ## Build and export to a local OSTree repo (for lint and bundle)
 	flatpak-builder --force-clean $(FLATPAK_KEEP) --repo=$(FLATPAK_REPO) \
+	  --mirror-screenshots-url=$(FLATPAK_MEDIA) --compose-url-policy=full \
 	  $(FLATPAK_DIR) $(FLATPAK_YML)
+	@if test -d $(FLATPAK_DIR)/screenshots; then \
+	  ostree commit --repo=$(FLATPAK_REPO) --canonical-permissions \
+	    --branch=screenshots/$(FLATPAK_ARCH) $(FLATPAK_DIR)/screenshots; \
+	else \
+	  echo "No $(FLATPAK_DIR)/screenshots: nothing was mirrored."; \
+	fi
 
 flatpak-lint: ## Lint the manifest as Flathub's reviewers do
 	flatpak run --command=flatpak-builder-lint org.flatpak.Builder \

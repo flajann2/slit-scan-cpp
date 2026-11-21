@@ -45,7 +45,10 @@ public:
     height_ = allocation.get_height();
   }
 
-  bool on_draw(const Cairo::RefPtr<Cairo::Context>& cr
+////  bool on_draw(const Cairo::RefPtr<Cairo::Context>& cr
+////               , int width
+////               , int height) {
+  void on_draw(const Cairo::RefPtr<Cairo::Context>& cr
                , int width
                , int height) {
     width_ = width;
@@ -82,7 +85,7 @@ public:
       Gdk::Cairo::set_source_pixbuf(cr, pixbuf);
       cr->paint();
     }
-    return true; // Keep the loop running
+    // return true; // Keep the loop running
   }
   
   bool refresh_window() {

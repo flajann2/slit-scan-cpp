@@ -43,6 +43,7 @@ Slit Scan is currently supported on *Linux*. Support for *macOS* and
 - [[#building][Building]]
 - [[#using-slit-scan][Using Slit Scan]]
 - [[#setups-saving-and-sharing][Setups: saving and sharing]]
+- [[#troubleshooting][Troubleshooting]]
 - [[#for-developers][For developers]]
 - [[#roadmap][Roadmap]]
 - [[#credits-copyright-license][Credits, Copyright, License]]
@@ -546,6 +547,62 @@ Some details:
   file in it.
 + Import refuses archives that would write outside their own folder,
   or unpack to more than 16 GiB, before writing anything.
+
+* Troubleshooting
+:PROPERTIES:
+:CUSTOM_ID: troubleshooting
+:END:
+
+** File dialogs fill the screen on Hyprland
+
+Slit Scan's file dialogs (the Gel Chooser, Load, Save, Import,
+Export, and the video folder in Settings) are the system's own, shown
+through the desktop portal. On Hyprland they come from
+=xdg-desktop-portal-gtk=, as a window of that class. Hyprland floats
+them, but may give them a size as large as the screen, and the dialog
+then remembers that size and opens at it every time.
+
+The cure is a window rule that gives the portal's dialogs a sensible
+size, centred. With a Lua configuration:
+
+#+begin_src lua
+-- File dialogs from the portal: float at a sensible size, centred
+hl.window_rule({
+    name   = "portal-file-dialog",
+    match  = { class = "^(xdg-desktop-portal-gtk)$" },
+    float  = true,
+    size   = { 1000, 700 },
+    center = true,
+})
+#+end_src
+
+Or in =hyprland.conf=:
+
+#+begin_src conf
+windowrule = match:class ^(xdg-desktop-portal-gtk)$, float on
+windowrule = match:class ^(xdg-desktop-portal-gtk)$, size 1000 700
+windowrule = match:class ^(xdg-desktop-portal-gtk)$, center on
+#+end_src
+
+Older Hyprland releases use the =windowrulev2= syntax instead:
+
+#+begin_src conf
+windowrulev2 = float, class:^(xdg-desktop-portal-gtk)$
+windowrulev2 = size 1000 700, class:^(xdg-desktop-portal-gtk)$
+windowrulev2 = center, class:^(xdg-desktop-portal-gtk)$
+#+end_src
+
+After reloading Hyprland, reset the size the dialog has remembered,
+with the portal stopped so that it cannot write the old size back:
+
+#+begin_src sh
+systemctl --user stop xdg-desktop-portal-gtk
+gsettings set org.gtk.Settings.FileChooser window-size '(1000, 700)'
+#+end_src
+
+The portal starts again by itself the next time a dialog is opened.
+The rule is for every program that uses the portal, not only Slit
+Scan.
 
 * For developers
 :PROPERTIES:

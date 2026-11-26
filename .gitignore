@@ -17,9 +17,11 @@ build-flatpak/
 build-flatpak-repo/
 .flatpak-builder/
 *.flatpak
+*.conf
 
 # makepkg output: keep only the PKGBUILD
 packaging/aur/*/*
 !packaging/aur/*/PKGBUILD
 
 docs/images/*.mp4
+

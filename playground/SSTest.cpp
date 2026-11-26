@@ -64,7 +64,8 @@ int main(int argc, char* argv[]) {
 
   // *** CRITICAL -- we need to do this for both sides of the slits
   // Create the transformation matrix
-  const Mat shift_flat = (Mat_<double>(2, 3) << 1, 0, sW, 0, 1, 0);
+  // const Mat shift_flat = (Mat_<double>(2, 3) << 1, 0, sW, 0, 1, 0);
+  const Mat shift_flat = Mat(Matx23d(1, 0, sW, 0, 1, 0));
   const Mat ss_perspective = cv::getPerspectiveTransform(srcPoints, dstPoints);
 
   const string window_name = "Slit Scan 3rd Demo";

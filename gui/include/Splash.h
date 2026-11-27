@@ -3,9 +3,17 @@
 // A small window with no frame, floating over the main window. It
 // goes away by itself after splash_seconds, or at once on a click
 // or a key. Start the application with --no-splash to do without.
+//
+// The picture is gui/ui/splash.png, compiled into the resource (see
+// gresource.xml), filling the window and cropped to fit. Without it,
+// a slit scan drawn by hand is shown instead. The title goes over
+// either.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
+#include <gdkmm/general.h>
+#include <gdkmm/pixbuf.h>
 
 namespace Gui {
 
@@ -14,8 +22,9 @@ namespace Gui {
     static constexpr double splash_seconds = 3.0; // how long it stays
     static constexpr int width  = 640;
     static constexpr int height = 360;
+    static constexpr const char* picture_resource = "/de/atomlogik/gui/splash.png";
 
-    Splash() {
+    Splash() : picture(load_picture()) {
       set_title("Slit Scan");
       set_decorated(false);
       set_resizable(false);
@@ -54,6 +63,29 @@ namespace Gui {
     }
 
   protected:
+    // The picture from the resource, or nothing if there is none.
+    static Glib::RefPtr<Gdk::Pixbuf> load_picture() {
+      try {
+        return Gdk::Pixbuf::create_from_resource(picture_resource);
+      } catch (const Glib::Error&) {
+        return {};
+      }
+    }
+
+    // The picture, scaled to cover the whole window and centred, so
+    // that what does not fit is cropped evenly from both sides.
+    void draw_picture(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
+      const double pw = picture->get_width();
+      const double ph = picture->get_height();
+      const double scale = std::max(w / pw, h / ph);
+      cr->save();
+      cr->translate((w - pw * scale) / 2.0, (h - ph * scale) / 2.0);
+      cr->scale(scale, scale);
+      Gdk::Cairo::set_source_pixbuf(cr, picture, 0, 0);
+      cr->paint();
+      cr->restore();
+    }
+
     // a colour for a place along the scan, from a slow rainbow
     static void stripe_colour(const Cairo::RefPtr<Cairo::Context>& cr, double t, double light) {
       const double two_pi = 6.283185307179586;
@@ -62,16 +94,13 @@ namespace Gui {
                          , light * (0.5 + 0.5 * std::cos(two_pi * (t + 0.67))));
     }
 
-    // The picture: what a slit scan looks like, drawn by hand.
+    // Without a picture: what a slit scan looks like, drawn by hand.
     // Stripes that are thin in the middle and wide at the edges,
     // the same on both sides, with lines fanning out from the
     // centre line as the perspective does.
-    void on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
+    void draw_scan(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
       const double cx = w / 2.0;
       const double cy = h / 2.0;
-
-      cr->set_source_rgb(0, 0, 0);
-      cr->paint();
 
       // the stripes
       const int stripes = 46;
@@ -99,6 +128,19 @@ namespace Gui {
           cr->stroke();
         }
       }
+    }
+
+    void on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
+      const double cx = w / 2.0;
+      const double cy = h / 2.0;
+
+      cr->set_source_rgb(0, 0, 0);
+      cr->paint();
+
+      if (picture)
+        draw_picture(cr, w, h);
+      else
+        draw_scan(cr, w, h);
 
       // a band across the middle for the words
       cr->set_source_rgba(0, 0, 0, 0.62);
@@ -119,6 +161,7 @@ namespace Gui {
     }
 
   private:
+    Glib::RefPtr<Gdk::Pixbuf> picture; // from the resource; empty without one
     Gtk::DrawingArea canvas;
     sigc::connection timer;
   };

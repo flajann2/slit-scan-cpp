@@ -2,7 +2,7 @@
 # Makefile for slit scan (wraps CMake + Ninja, README export, AUR, Flatpak)
 # =============================================================================
 # Run `make help` for the full list. Common ones:
-#   make                  # Release build in build/
+#   make                  # Release build in build/ (build-<distro> in a VM)
 #   make run ARGS="..."   # Build and run (e.g. ARGS=--no-splash)
 #   make readme           # Export README.org -> .github/README.md
 #   make release          # Check, tag, push tag, publish slit-scan to the AUR
@@ -20,8 +20,18 @@ PKG_GIT       ?= slit-scan-git
 EXE_NAME      ?= slitscan
 APP_ID        ?= de.atomlogik.SlitScan
 
-BUILD_DIR     := build
-DEBUG_DIR     := build-debug
+# Build directories. On the host they are build/ and build-debug/. In a
+# virtual machine sharing this source tree (systemd-detect-virt says so)
+# each distro gets its own, named from /etc/os-release, e.g.
+# build-ubuntu-24.04 and build-debug-ubuntu-24.04, so the builds of
+# different distros never share a CMake cache. Override with
+# DISTRO=<name>, or DISTRO= for plain build/.
+IN_VM         := $(shell systemd-detect-virt --vm --quiet 2>/dev/null && echo yes)
+OS_NAME       := $(shell . /etc/os-release 2>/dev/null && echo "$${ID}$${VERSION_ID:+-$$VERSION_ID}")
+DISTRO        ?= $(if $(IN_VM),$(OS_NAME),)
+BUILD_SUFFIX  := $(if $(DISTRO),-$(DISTRO),)
+BUILD_DIR     := build$(BUILD_SUFFIX)
+DEBUG_DIR     := build-debug$(BUILD_SUFFIX)
 FLATPAK_DIR   := build-flatpak
 PREFIX        ?= $(HOME)/.local
 JOBS          ?= $(shell nproc)
@@ -65,9 +75,15 @@ TARBALL := dist/$(PKG_NAME)-$(VERSION).tar.gz
 BUNDLE  := dist/$(PKG_NAME)-$(VERSION).flatpak
 
 CMAKE_COMMON := -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+# In a VM, build as the packages do: the committed UI files as they
+# are, rather than regenerate them into the host's shared source tree
+# (and need Cambalache there), and no playground programs.
+ifneq ($(IN_VM),)
+CMAKE_COMMON += -DSLITSCAN_REGENERATE_UI=OFF -DENABLE_PLAYGROUND=OFF
+endif
 
 .DEFAULT_GOAL := build
-.PHONY: help version deps configure build debug run run-debug install uninstall \
+.PHONY: help version build-dir deps configure build debug run run-debug install uninstall \
         readme readme-check dist tag tag-push \
         flatpak-deps flatpak-build flatpak flatpak-run flatpak-shell \
         flatpak-repo flatpak-lint flatpak-lint-repo flatpak-bundle \
@@ -83,6 +99,9 @@ help: ## List the targets
 
 version: ## Print the version from CMakeLists.txt
 	@echo $(VERSION)
+
+build-dir: ## Print the build directories used on this machine
+	@echo "$(BUILD_DIR) $(DEBUG_DIR)$(if $(IN_VM),  (VM: $(OS_NAME)),)"
 
 deps: ## Install build dependencies (Arch, via aura)
 	aura -S --needed clang cmake ninja gtkmm-4.0 opencv yaml-cpp libzip ffmpeg
@@ -102,10 +121,10 @@ configure: ## Re-run CMake configure for the release build
 	      -DCMAKE_BUILD_TYPE=Release \
 	      -DCMAKE_INSTALL_PREFIX=$(PREFIX)
 
-build: $(BUILD_DIR)/build.ninja ## Release build in build/
+build: $(BUILD_DIR)/build.ninja ## Release build in build/ (build-<distro> in a VM)
 	cmake --build $(BUILD_DIR) -j $(JOBS)
 
-debug: $(DEBUG_DIR)/build.ninja ## Debug build in build-debug/
+debug: $(DEBUG_DIR)/build.ninja ## Debug build in build-debug/ (build-debug-<distro> in a VM)
 	cmake --build $(DEBUG_DIR) -j $(JOBS)
 
 run: build ## Build and run (ARGS="--no-splash")

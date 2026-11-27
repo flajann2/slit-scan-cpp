@@ -60,15 +60,21 @@ if (SLITSCAN_REGENERATE_UI)
     "${UI_SOURCE_DIR}/video_config.ui")
 
   # the Cambalache project is newer than what was made from it:
-  # have Cambalache write the .ui files again
-  add_custom_command(
-    OUTPUT ${CMBO}
-    COMMAND ${CAMBALACHE} -E ${CMB}
-    DEPENDS ${CMB}
-    WORKING_DIRECTORY ${UI_SOURCE_DIR}
-    COMMENT "generate the ui files"
-    VERBATIM
-  )
+  # have Cambalache write the .ui files again. Without Cambalache
+  # the committed .ui files are used as they are.
+  if (EXISTS "${CAMBALACHE}")
+    add_custom_command(
+      OUTPUT ${CMBO}
+      COMMAND ${CAMBALACHE} -E ${CMB}
+      DEPENDS ${CMB}
+      WORKING_DIRECTORY ${UI_SOURCE_DIR}
+      COMMENT "generate the ui files"
+      VERBATIM
+    )
+  else()
+    message(STATUS "Cambalache not found at ${CAMBALACHE}: "
+                   "the committed .ui files are used as they are")
+  endif()
 
   # a .ui file is newer than the resource, whoever changed it:
   # compile the resource again

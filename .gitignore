@@ -7,10 +7,7 @@ slitscan.yaml
 dist/
 
 # build artifacts for other distros
-build-mint/
-build-ubuntu/
-build-manjaro/
-build-fedora/
+build-*/
 
 # Flatpak build output
 build-flatpak/

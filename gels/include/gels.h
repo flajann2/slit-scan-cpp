@@ -12,7 +12,6 @@
 #include <sigc++/sigc++.h>
 #include <thread>
 #include <functional>
-#include <generator>
 #include <atomic>
 #include <chrono>
 #include <queue>

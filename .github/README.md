@@ -29,6 +29,7 @@ Slit Scan is currently supported on **Linux**. Support for **macOS** and **Windo
 -   [Building](#building)
 -   [Using Slit Scan](#using-slit-scan)
 -   [Setups: saving and sharing](#setups-saving-and-sharing)
+-   [Troubleshooting](#troubleshooting)
 -   [For developers](#for-developers)
 -   [Roadmap](#roadmap)
 -   [Credits, Copyright, License](#credits-copyright-license)
@@ -426,6 +427,54 @@ Some details:
 -   A camera gel travels as a camera, and uses whatever camera the other computer has.
 -   A `.hal` file is an ordinary zip file inside. Import also accepts a `.zip` of a setup folder, made by hand, as long as there is a setup file in it.
 -   Import refuses archives that would write outside their own folder, or unpack to more than 16 GiB, before writing anything.
+
+
+<a id="troubleshooting"></a>
+
+# Troubleshooting
+
+
+## File dialogs fill the screen on Hyprland
+
+Slit Scan's file dialogs (the Gel Chooser, Load, Save, Import, Export, and the video folder in Settings) are the system's own, shown through the desktop portal. On Hyprland they come from `xdg-desktop-portal-gtk`, as a window of that class. Hyprland floats them, but may give them a size as large as the screen, and the dialog then remembers that size and opens at it every time.
+
+The cure is a window rule that gives the portal's dialogs a sensible size, centred. With a Lua configuration:
+
+```lua
+-- File dialogs from the portal: float at a sensible size, centred
+hl.window_rule({
+    name   = "portal-file-dialog",
+    match  = { class = "^(xdg-desktop-portal-gtk)$" },
+    float  = true,
+    size   = { 1000, 700 },
+    center = true,
+})
+```
+
+Or in `hyprland.conf`:
+
+```conf
+windowrule = match:class ^(xdg-desktop-portal-gtk)$, float on
+windowrule = match:class ^(xdg-desktop-portal-gtk)$, size 1000 700
+windowrule = match:class ^(xdg-desktop-portal-gtk)$, center on
+```
+
+Older Hyprland releases use the `windowrulev2` syntax instead:
+
+```conf
+windowrulev2 = float, class:^(xdg-desktop-portal-gtk)$
+windowrulev2 = size 1000 700, class:^(xdg-desktop-portal-gtk)$
+windowrulev2 = center, class:^(xdg-desktop-portal-gtk)$
+```
+
+After reloading Hyprland, reset the size the dialog has remembered, with the portal stopped so that it cannot write the old size back:
+
+```sh
+systemctl --user stop xdg-desktop-portal-gtk
+gsettings set org.gtk.Settings.FileChooser window-size '(1000, 700)'
+```
+
+The portal starts again by itself the next time a dialog is opened. The rule is for every program that uses the portal, not only Slit Scan.
 
 
 <a id="for-developers"></a>

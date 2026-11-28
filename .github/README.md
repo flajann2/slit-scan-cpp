@@ -78,7 +78,13 @@ With gels on both sides, each half has its own gel. The **horizontal** slit scan
 ## Arch Linux (AUR)
 
 ```shell
-aura -A slit-scan-git
+aura -A slit-scan
+```
+
+Or for the pre-built binary:
+
+```shell
+aura -A slit-scan-bin
 ```
 
 Or with any other AUR helper, or by hand with `makepkg`.
@@ -89,11 +95,12 @@ Or with any other AUR helper, or by hand with `makepkg`.
 Until Slit Scan is on Flathub, build the Flatpak from the source (see [packaging/README.org](/packaging/README.org)):
 
 ```shell
-flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/de.atomlogik.SlitScan.yml
-flatpak run de.atomlogik.SlitScan
+make flatpak flatpak-run
 ```
 
-The Flatpak carries its own FFmpeg, with all four recording formats.
+That needs `flatpak` and `flatpak-builder`, and the GNOME runtime and SDK the manifest asks for; on Arch, `make flatpak-deps` installs all of it in one go. The first build compiles the C++ GTK bindings, the video encoders, FFmpeg and OpenCV, so it takes a while; later builds rebuild only what changed.
+
+The Flatpak carries its own FFmpeg, with all four recording formats. Its settings are kept apart from a distribution package's, under `~/.var/app/de.atomlogik.SlitScan/`.
 
 
 <a id="building"></a>
@@ -121,6 +128,8 @@ On Arch Linux:
 ```shell
 sudo pacman -S clang cmake ninja gtkmm-4.0 opencv yaml-cpp libzip ffmpeg
 ```
+
+`make deps` does the same through [aura](https://github.com/fosskers/aura), if you have it.
 
 Other distributions have the same libraries under their own package names, usually with `-dev` or `-devel` on the end.
 
@@ -180,7 +189,7 @@ touch gui/ui/*.ui gui/ui/resources.c
 
 ![img](/docs/images/splash.png)
 
-*The splash screen. It goes after three seconds, or at once on a click or a key.*
+*The splash screen. It goes after fifteen seconds, or at once on a click, on a key, or when you go to the window behind it.*
 
 
 <a id="using-slit-scan"></a>
@@ -351,6 +360,29 @@ Recordings go to the folder set on the Video page of [Settings](#settings), whic
 When the `ffmpeg` program is installed, Slit Scan uses it to encode, with settings chosen to keep up with the scan as it happens, and writes files that phones and messaging apps play: `yuv420p`, and for MP4 and MOV the index at the front of the file. Without it, OpenCV's own writer is used; it offers fewer codecs, and some of them cannot keep up in real time.
 
 
+## Appearance
+
+Slit Scan has no theme of its own. Its buttons, dialogs and panels are drawn by GTK in whatever theme your desktop uses, and it follows the desktop's light or dark preference as that changes, while it is running.
+
+On GNOME or KDE that preference is in the system's own settings. On a desktop that has none, such as Hyprland or Sway, set it yourself:
+
+```shell
+gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+```
+
+`default` puts it back to light. The preference reaches Slit Scan through the desktop portal, so `xdg-desktop-portal-gtk`, or another portal that carries the appearance settings, has to be running. Without one, every GTK 4 program stays light whatever the setting says.
+
+To see how it looks without changing anything:
+
+```shell
+GTK_THEME=Adwaita:dark ./build/main/slitscan
+```
+
+That one is a debugging override, not a way to configure it.
+
+The slit scan itself, and the splash screen, are drawn by Slit Scan and look the same under every theme.
+
+
 <a id="setups-saving-and-sharing"></a>
 
 # Setups: saving and sharing
@@ -477,6 +509,15 @@ gsettings set org.gtk.Settings.FileChooser window-size '(1000, 700)'
 The portal starts again by itself the next time a dialog is opened. The rule is for every program that uses the portal, not only Slit Scan.
 
 
+## The Flatpak looks different from the packaged version
+
+Two reasons, both expected.
+
+A Flatpak cannot use the themes installed on your computer: `/usr` inside the sandbox belongs to the runtime, and your own themes are not in it. Unless a theme is packaged as a Flatpak extension of its own, GTK falls back to Adwaita. Light and dark still follow your desktop, because that arrives through the portal and not from a theme.
+
+The GTK in the runtime is also not the GTK on your computer, and Adwaita itself changes a little from one version to the next. The same program, built both ways, will not match pixel for pixel.
+
+
 <a id="for-developers"></a>
 
 # For developers
@@ -512,7 +553,7 @@ The portal starts again by itself the next time a dialog is opened. The rule is 
 |--------------------- |---------------------------- |------- |------------------------------------------------------------------- |
 | `rate_minutes`        | `gui/include/GelConfig.h`    | 1.0     | The Rate slider is revolutions per this many minutes                |
 | `endless_gel_seconds` | `gui/include/GelSelection.h` | 10.0    | How long a camera, or a still image with no sweep, has for its turn |
-| `splash_seconds`      | `gui/include/Splash.h`       | 3.0     | How long the splash screen stays                                    |
+| `splash_seconds`      | `gui/include/Splash.h`       | 15.0    | How long the splash screen stays                                    |
 | `slits_per_second`    | `gels/include/SlitScan.h`    | 30.0    | How many slits are cut per second, whatever the frame rate          |
 | `turned_softness`     | `gels/include/SlitScan.h`    | 1.0     | How much a rotated or spinning gel is softened; 0 is not at all     |
 | `defaults()`          | `gui/include/MainSettings.h` |         | The Settings a new setup starts with                                |
@@ -529,7 +570,6 @@ To add an effect, see the comment at the top of `gels/include/ScanEffect.h`.
 -   **macOS and Windows.** Forthcoming. The libraries Slit Scan uses all run on both; the main piece of work is the recorder's link to FFmpeg, which needs a Windows version.
 -   **More effects** on the Effects page, such as loop slit scans.
 -   **Time-shifted slit scans** of videos and live cameras.
--   The **Video** page of Settings.
 -   Choosing which camera to use, when there is more than one.
 
 

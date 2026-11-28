@@ -21,4 +21,4 @@ packaging/aur/*/*
 !packaging/aur/*/PKGBUILD
 
 docs/images/*.mp4
-
+prune-gels.sh

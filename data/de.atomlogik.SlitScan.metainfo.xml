@@ -6,7 +6,7 @@
   <project_license>MIT</project_license>
 
   <name>Slit Scan</name>
-  <summary>Make streaming slit-scan animations</summary>
+  <summary>Make streaming tunnels of light</summary>
 
   <developer id="de.atomlogik">
     <name>Fred Mitchell</name>
@@ -43,25 +43,42 @@
   <url type="homepage">https://github.com/flajann2/slit-scan-cpp</url>
   <url type="bugtracker">https://github.com/flajann2/slit-scan-cpp/issues</url>
   <url type="vcs-browser">https://github.com/flajann2/slit-scan-cpp</url>
+  <!-- Add when there is somewhere to send people:
+  <url type="donation">https://…</url>
+  -->
 
+  <!--
+    Screenshots are pinned to a tag, never to master, so a published
+    listing cannot change under a release. Retake them, commit them,
+    bump the version, tag, and these resolve. Filenames below are
+    whatever you end up committing.
+
+    Each must be a window capture: native title bar, rounded corners
+    and shadow, not maximised, 1000x700 or smaller (2000x1400 HiDPI),
+    uncropped and unedited, the app only.
+  -->
   <screenshots>
     <screenshot type="default">
       <caption>A slit scan in the making, with pictures on both sides</caption>
-      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/master/docs/images/main-window.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>A horizontal slit scan</caption>
-      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/master/docs/images/scan-horizontal.jpg</image>
+      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/v0.2.4/docs/images/main-window.png</image>
     </screenshot>
     <screenshot>
       <caption>Rotating and spinning a picture</caption>
-      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/master/docs/images/gel-dialog.png</image>
+      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/v0.2.4/docs/images/gel-dialog.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choosing the format and codec a recording is written in</caption>
+      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/v0.2.4/docs/images/video-setup.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings, including where recordings are kept</caption>
+      <image>https://raw.githubusercontent.com/flajann2/slit-scan-cpp/v0.2.4/docs/images/settings.png</image>
     </screenshot>
   </screenshots>
 
   <branding>
     <color type="primary" scheme_preference="light">#5b8cff</color>
-    <color type="primary" scheme_preference="dark">#1a1a2e</color>
+    <color type="primary" scheme_preference="dark">#2b4a99</color>
   </branding>
 
   <content_rating type="oars-1.1"/>
@@ -75,6 +92,34 @@
   </supports>
 
   <releases>
+    <release version="0.2.4" date="2026-11-28">
+      <description>
+        <ul>
+          <li>New screenshots</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.3" date="2026-11-27">
+      <description>
+        <ul>
+          <li>Slit Scan can be installed as a Flatpak</li>
+          <li>A splash screen of its own</li>
+          <li>File dialogs open at a usable size on tiling window managers</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.2" date="2026-11-15">
+      <description>
+        <p>Packaging fixes only.</p>
+      </description>
+    </release>
+    <release version="0.2.1" date="2026-11-15">
+      <description>
+        <ul>
+          <li>4K pictures are handled correctly</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-11-15">
       <description>
         <ul>

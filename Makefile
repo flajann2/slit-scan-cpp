@@ -9,6 +9,7 @@
 #   make flatpak-deps     # One-time: flatpak-builder, Flathub remote, runtime
 #   make flatpak flatpak-run   # Build, install and run the Flatpak
 #   make aur-publish-git  # Publish slit-scan-git to the AUR
+#   make aur-publish-bin  # Upload prebuilt tarball, publish slit-scan-bin
 #   make clean / distclean
 #
 # The master PKGBUILDs live in packaging/aur/<pkg>/; the AUR clones in
@@ -17,6 +18,7 @@
 
 PKG_NAME      ?= slit-scan
 PKG_GIT       ?= slit-scan-git
+PKG_BIN       ?= slit-scan-bin
 EXE_NAME      ?= slitscan
 APP_ID        ?= de.atomlogik.SlitScan
 
@@ -45,6 +47,14 @@ GITHUB_REMOTE ?= github
 BOOKMARK      ?= master
 AUR_ROOT      ?= /development/aur
 PKGREL        ?= 1
+# slit-scan-bin's own pkgrel: bump it alone (BIN_PKGREL=2) to republish
+# after an Arch soname bump (OpenCV etc.) without a new upstream release.
+BIN_PKGREL    ?= $(PKGREL)
+BIN_ARCH      ?= x86_64
+# owner/repo on GitHub, for gh, taken from the $(GITHUB_REMOTE) remote
+# (gh would otherwise pick the default remote, which is the local repo).
+GITHUB_REPO   ?= $(shell git remote get-url $(GITHUB_REMOTE) 2>/dev/null | \
+                   sed -E 's#^(git@github\.com:|ssh://git@github\.com/|https://github\.com/)##; s#\.git$$##')
 
 EMACS         ?= emacs
 README_ORG    := README.org
@@ -67,12 +77,20 @@ AUR_SRC       := packaging/aur/$(PKG_NAME)
 AUR_SRC_GIT   := packaging/aur/$(PKG_GIT)
 AUR_DEST      := $(AUR_ROOT)/$(PKG_NAME)
 AUR_DEST_GIT  := $(AUR_ROOT)/$(PKG_GIT)
+AUR_SRC_BIN   := packaging/aur/$(PKG_BIN)
+AUR_DEST_BIN  := $(AUR_ROOT)/$(PKG_BIN)
 
 # Version from project(... VERSION x.y.z) in CMakeLists.txt
 VERSION := $(shell sed -nE 's/.*project\([^)]*VERSION[[:space:]]+([0-9]+(\.[0-9]+)*).*/\1/p' CMakeLists.txt | head -n1)
 TAG     := v$(VERSION)
 TARBALL := dist/$(PKG_NAME)-$(VERSION).tar.gz
 BUNDLE  := dist/$(PKG_NAME)-$(VERSION).flatpak
+# Prebuilt tree for slit-scan-bin, uploaded as a GitHub release asset.
+# pkgrel is in the name so a soname rebuild never replaces an asset an
+# older PKGBUILD's checksum points at.
+BIN_TARBALL_NAME := $(PKG_NAME)-$(VERSION)-$(BIN_PKGREL)-$(BIN_ARCH).tar.zst
+BIN_TARBALL      := dist/$(BIN_TARBALL_NAME)
+BIN_WORK         := dist/bin-build
 
 CMAKE_COMMON := -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 # In a VM, build as the packages do: the committed UI files as they
@@ -89,7 +107,7 @@ endif
         flatpak-repo flatpak-lint flatpak-lint-repo flatpak-bundle \
         flatpak-uninstall \
         aur-prepare aur-check aur-test aur-publish \
-        aur-prepare-git aur-publish-git release \
+        aur-prepare-git aur-publish-git aur-prepare-bin aur-publish-bin release \
         clean clean-flatpak clean-aur distclean
 
 # ---------------------------------------------------------------- info -------
@@ -236,8 +254,8 @@ aur-prepare: ## Set pkgver, update checksums and .SRCINFO for slit-scan
 	cp $(AUR_DEST)/PKGBUILD $(AUR_SRC)/PKGBUILD
 	@echo "slit-scan $(VERSION)-$(PKGREL) ready in $(AUR_DEST); checksums copied back to $(AUR_SRC)"
 
-aur-check: ## Lint both PKGBUILDs with namcap
-	namcap $(AUR_SRC)/PKGBUILD $(AUR_SRC_GIT)/PKGBUILD
+aur-check: ## Lint all three PKGBUILDs with namcap
+	namcap $(AUR_SRC)/PKGBUILD $(AUR_SRC_GIT)/PKGBUILD $(AUR_SRC_BIN)/PKGBUILD
 
 aur-test: aur-prepare ## Build the slit-scan package in a scratch copy
 	@tmp=$$(mktemp -d) && cp $(AUR_DEST)/PKGBUILD $$tmp/ && \
@@ -266,6 +284,47 @@ aur-publish-git: aur-prepare-git ## Commit and push slit-scan-git (if changed)
 	read ans; [ "$$ans" = "y" ] || { echo "Aborted."; exit 1; }; \
 	git add PKGBUILD .SRCINFO && git commit -m "Update PKGBUILD" && git push
 
+# ------------------------------------------------- AUR: slit-scan-bin --------
+# The binary is built by building the slit-scan package in a clean chroot
+# (devtools' extra-$(BIN_ARCH)-build), so it links against current repo
+# libraries and nothing from this machine. Its usr/ tree is repacked as
+# $(BIN_TARBALL); the slit-scan-bin PKGBUILD just unpacks that.
+# aur-prepare-bin stays local (checksum computed here); only
+# aur-publish-bin uploads anything.
+
+aur-prepare-bin: aur-prepare ## Chroot-build, pack the binary tarball, prepare slit-scan-bin
+	@test -d $(AUR_DEST_BIN)/.git || { echo "No AUR clone at $(AUR_DEST_BIN)"; exit 1; }
+	@command -v extra-$(BIN_ARCH)-build >/dev/null || \
+	  { echo "extra-$(BIN_ARCH)-build not found; aura -S devtools"; exit 1; }
+	rm -rf $(BIN_WORK)
+	mkdir -p $(BIN_WORK)/pkg $(BIN_WORK)/root
+	cp $(AUR_DEST)/PKGBUILD $(BIN_WORK)/pkg/
+	cd $(BIN_WORK)/pkg && extra-$(BIN_ARCH)-build
+	@set -- $(BIN_WORK)/pkg/$(PKG_NAME)-$(VERSION)-*-$(BIN_ARCH).pkg.tar.zst; \
+	  test -f "$$1" || { echo "No $(PKG_NAME) package built in $(BIN_WORK)/pkg"; exit 1; }; \
+	  echo "Repacking $$1"; \
+	  bsdtar -xf "$$1" -C $(BIN_WORK)/root usr
+	cd $(BIN_WORK)/root && bsdtar -caf $(CURDIR)/$(BIN_TARBALL) usr
+	@sum=$$(sha256sum $(BIN_TARBALL) | cut -d' ' -f1) && \
+	  sed -i -E "s/^pkgver=.*/pkgver=$(VERSION)/; s/^pkgrel=.*/pkgrel=$(BIN_PKGREL)/; \
+	             s/^sha256sums=.*/sha256sums=('$$sum')/" $(AUR_SRC_BIN)/PKGBUILD && \
+	  echo "$(BIN_TARBALL): $$sum"
+	cp $(AUR_SRC_BIN)/PKGBUILD $(AUR_DEST_BIN)/PKGBUILD
+	cd $(AUR_DEST_BIN) && makepkg --printsrcinfo > .SRCINFO
+	@echo "slit-scan-bin $(VERSION)-$(BIN_PKGREL) ready in $(AUR_DEST_BIN); tarball in $(BIN_TARBALL)"
+
+aur-publish-bin: aur-prepare-bin ## Upload the tarball to the GitHub release, push slit-scan-bin
+	@test -n "$(GITHUB_REPO)" || { echo "Can't read owner/repo from remote $(GITHUB_REMOTE); set GITHUB_REPO=owner/repo"; exit 1; }
+	@cd $(AUR_DEST_BIN) && git --no-pager diff --stat && git --no-pager diff
+	@printf "Upload $(BIN_TARBALL_NAME) to $(GITHUB_REPO) $(TAG) and push $(PKG_BIN) $(VERSION)-$(BIN_PKGREL) to the AUR? [y/N] "; \
+	  read ans; [ "$$ans" = "y" ] || { echo "Aborted."; exit 1; }
+	gh release view $(TAG) --repo $(GITHUB_REPO) >/dev/null 2>&1 || \
+	  gh release create $(TAG) --repo $(GITHUB_REPO) --verify-tag \
+	    --title "$(PKG_NAME) $(VERSION)" --notes "Release $(VERSION)"
+	gh release upload $(TAG) $(BIN_TARBALL) --repo $(GITHUB_REPO) --clobber
+	cd $(AUR_DEST_BIN) && git add PKGBUILD .SRCINFO && \
+	  git commit -m "Update to $(VERSION)-$(BIN_PKGREL)" && git push
+
 # ---------------------------------------------------------- everything -------
 
 release: readme-check build ## Tag, push tag, publish slit-scan to the AUR
@@ -284,7 +343,7 @@ clean-flatpak: ## Remove Flatpak build output
 	rm -rf $(FLATPAK_DIR) $(FLATPAK_REPO) .flatpak-builder *.flatpak
 
 clean-aur: ## Remove makepkg output from packaging/aur/
-	find $(AUR_SRC) $(AUR_SRC_GIT) -mindepth 1 -maxdepth 1 ! -name PKGBUILD -exec rm -rf {} +
+	find $(AUR_SRC) $(AUR_SRC_GIT) $(AUR_SRC_BIN) -mindepth 1 -maxdepth 1 ! -name PKGBUILD -exec rm -rf {} +
 
 distclean: clean-flatpak clean-aur ## Remove every build directory and dist/
 	rm -rf $(BUILD_DIR) $(DEBUG_DIR) dist

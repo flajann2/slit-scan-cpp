@@ -18,11 +18,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Project name and version
-project(slit-scan VERSION 0.2.3 LANGUAGES CXX C)
+project(slit-scan VERSION 0.2.5 LANGUAGES CXX C)
 
 # The application's ID, which names its desktop file, icon and
 # metadata, and which Wayland and Flatpak know it by.
 set(SLITSCAN_APP_ID "de.atomlogik.SlitScan")
+
+# The version from project() above, made available to the code.
+configure_file(
+  "${CMAKE_SOURCE_DIR}/Version.h.in"
+  "${CMAKE_BINARY_DIR}/generated/Version.h"
+  @ONLY)
 
 include(FetchContent)
 ### FetchContent_Declare(
@@ -58,6 +64,7 @@ endif()
 # Define GNU standard installation direories
 include(GNUInstallDirs)
 include_directories(
+  ${CMAKE_BINARY_DIR}/generated
   ${CMAKE_SOURCE_DIR}/main/include
   ${CMAKE_SOURCE_DIR}/gui/include
   ${CMAKE_SOURCE_DIR}/maths/include

@@ -1,0 +1,8 @@
+// Version.h -- the version, from project(... VERSION ...) in
+// CMakeLists.txt. CMake writes Version.h from this into the build
+// directory; the generated copy is not committed.
+#pragma once
+
+namespace App {
+  inline constexpr const char* version = "@PROJECT_VERSION@";
+}

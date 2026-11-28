@@ -1,12 +1,13 @@
 // Splash.h -- the splash screen shown when the application starts.
 //
 // A small window with no frame, floating over the main window. It
-// goes away by itself after splash_seconds, or at once on a click
-// or a key. Start the application with --no-splash to do without.
+// goes away by itself after splash_seconds, or at once on a click,
+// on a key, or when the window behind it takes the focus. Start the
+// application with --no-splash to do without.
 //
 // The picture is gui/ui/splash.png, compiled into the resource (see
 // gresource.xml), filling the window and cropped to fit. Without it,
-// a slit scan drawn by hand is shown instead. The title goes over
+// a slit scan drawn by hand is shown instead. The words go over
 // either.
 #pragma once
 
@@ -14,12 +15,13 @@
 #include <cmath>
 #include <gdkmm/general.h>
 #include <gdkmm/pixbuf.h>
+#include "Version.h"
 
 namespace Gui {
 
   class Splash : public Gtk::Window {
   public:
-    static constexpr double splash_seconds = 3.0; // how long it stays
+    static constexpr double splash_seconds = 15.0; // how long it stays
     static constexpr int width  = 640;
     static constexpr int height = 360;
     static constexpr const char* picture_resource = "/de/atomlogik/gui/splash.png";
@@ -47,6 +49,17 @@ namespace Gui {
         return true;
       }, false);
       add_controller(key);
+
+      // Going to the window behind takes the splash away as well.
+      // Only once the splash has actually held the focus, so that a
+      // compositor which never gives it focus does not dismiss it
+      // the moment it appears.
+      property_is_active().signal_changed().connect([this] {
+        if (is_active())
+          had_focus = true;
+        else if (had_focus)
+          dismiss();
+      });
 
       // and otherwise after a little while
       timer = Glib::signal_timeout().connect([this] {
@@ -144,7 +157,7 @@ namespace Gui {
 
       // a band across the middle for the words
       cr->set_source_rgba(0, 0, 0, 0.62);
-      cr->rectangle(0, cy - 62, w, 124);
+      cr->rectangle(0, cy - 85, w, 170);
       cr->fill();
 
       auto words = [&](const Glib::ustring& text, const char* font, double y, double alpha) {
@@ -156,13 +169,16 @@ namespace Gui {
         cr->move_to(cx - tw / 2.0, y - th / 2.0);
         layout->show_in_cairo_context(cr);
       };
-      words("Slit Scan", "Sans Bold 40", cy - 12, 1.0);
-      words("click, or press a key, to continue", "Sans 11", cy + 38, 0.75);
+      words("Slit Scan", "Sans Bold 40", cy - 42, 1.0);
+      words("Fred Mitchell of Atomlogik.de", "Sans 15", cy + 9, 0.90);
+      words(Glib::ustring("v") + App::version, "Sans 13", cy + 38, 0.85);
+      words("click, or press a key, to continue", "Sans 11", cy + 65, 0.75);
     }
 
   private:
     Glib::RefPtr<Gdk::Pixbuf> picture; // from the resource; empty without one
     Gtk::DrawingArea canvas;
     sigc::connection timer;
+    bool had_focus = false; // the splash has held the focus at least once
   };
 }

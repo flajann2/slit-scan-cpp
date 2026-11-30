@@ -261,7 +261,11 @@ aur-prepare: ## Set pkgver, update checksums and .SRCINFO for slit-scan
 	sed -i -E 's/^pkgver=.*/pkgver=$(VERSION)/; s/^pkgrel=.*/pkgrel=$(PKGREL)/' $(AUR_SRC)/PKGBUILD
 	@hk=$$(git rev-parse $(TAG):$(HEKATE_DIR) 2>/dev/null) || \
 	  { echo "$(TAG) records no $(HEKATE_DIR) submodule"; exit 1; }; \
-	  sed -i -E "s/^_hekate_commit=.*/_hekate_commit=$$hk/" $(AUR_SRC)/PKGBUILD
+	  hktag=$$(git -C $(HEKATE_DIR) describe --tags --exact-match $$hk 2>/dev/null) || \
+	  { echo "$(TAG) pins hekate at $$hk, which is not a hekate release tag;"; \
+	    echo "check out a tag in $(HEKATE_DIR) and commit that first."; exit 1; }; \
+	  echo "hekate: $$hktag ($$hk)"; \
+	  sed -i -E "s/^_hekate_tag=.*/_hekate_tag=$$hktag/" $(AUR_SRC)/PKGBUILD
 	cp $(AUR_SRC)/PKGBUILD $(AUR_DEST)/PKGBUILD
 	cd $(AUR_DEST) && updpkgsums && makepkg --printsrcinfo > .SRCINFO
 	cp $(AUR_DEST)/PKGBUILD $(AUR_SRC)/PKGBUILD

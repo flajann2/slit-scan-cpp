@@ -92,6 +92,13 @@
   </supports>
 
   <releases>
+    <release version="0.3.0" date="2026-11-28">
+      <description>
+        <ul>
+          <li>New command-line options</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.4" date="2026-11-28">
       <description>
         <ul>

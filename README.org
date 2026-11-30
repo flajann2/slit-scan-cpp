@@ -180,6 +180,16 @@ codecs and no control over encoding speed (see [[#recording][Recording]]).
 
 ** Build and run
 
+The command-line parser, [[https://github.com/flajann2/hekate][Hekate]], is a git submodule in
+=third_party/hekate=. Clone with =--recurse-submodules=, or fetch it
+in a clone you already have:
+
+#+begin_src shell
+git submodule update --init
+#+end_src
+
+Then:
+
 #+begin_src shell
 cmake -S . -B build -GNinja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 ninja -C build
@@ -233,11 +243,27 @@ touch gui/ui/*.ui gui/ui/resources.c
 #+end_src
 
 ** Command line
+:PROPERTIES:
+:CUSTOM_ID: command-line
+:END:
 
-| Option      | What it does                    |
-|-------------+---------------------------------|
-| =--no-splash= | Start without the splash screen |
-| =--help=      | List the options                |
+With no command, =slitscan= opens the window. A setup named on the
+command line is opened in it: a =.yaml= is loaded, as Load does, and
+a =.hal= is imported, as Import does.
+
+#+begin_src shell
+slitscan
+slitscan --no-splash sunset.hal
+#+end_src
+
+| Option          | What it does                    |
+|-----------------+---------------------------------|
+| =--no-splash=     | Start without the splash screen |
+| =-V=, =--version=   | Show the version                |
+| =-h=, =--help=      | List the options and commands   |
+
+=slitscan render= makes a video of a setup with no window (see
+[[#rendering][Rendering]]); =slitscan render --help= lists its options.
 
 [[file:docs/images/splash.png]]
 
@@ -465,6 +491,52 @@ MP4 and MOV the index at the front of the file. Without it, OpenCV's
 own writer is used; it offers fewer codecs, and some of them cannot
 keep up in real time.
 
+** Rendering
+:PROPERTIES:
+:CUSTOM_ID: rendering
+:END:
+
+=slitscan render= makes a video of a setup with no window at all,
+so it also runs over SSH, in a script, or on a machine with no
+display:
+
+#+begin_src shell
+slitscan render sunset.hal -o sunset.mp4 --duration 30s
+#+end_src
+
+A render is not a recording of the scan as it plays. It keeps a clock
+of its own: every frame of the video is one tick, each video gel shows
+the frame due at that moment by its own frame rate, and nothing is
+dropped, however long a frame takes. So it runs as fast as your
+machine can go, faster or slower than real time, and the same setup
+gives the same video every time. Gels take turns just as they do when
+playing. Images and videos can be gels; a camera cannot, since a
+render is not live.
+
+| Option                 | What it does                                                    |
+|------------------------+-----------------------------------------------------------------|
+| =-o=, =--output= /file/      | The video file; its extension says the format                   |
+| =-d=, =--duration= /length/  | How long the video is; 10 seconds unless you say                |
+| =--preroll= /length/       | Scanning before the video starts, so that it starts full        |
+| =-r=, =--fps= /number/       | Frames per second; any rate, not only the ones in Video Setup   |
+| =-s=, =--size= /W/ =x= /H/       | The size, as =1920x1080=; any size, not only the presets          |
+| =--format= /name/          | =mp4=, =avi=, =mov=, =webm=, =mkv= or =ogg=                               |
+| =--codec= /name/           | =h264=, =h265=, =vp9= or =av1=                                      |
+| =--effect= /name/          | =vertical= or =horizontal=                                          |
+| =--slit-width=, =--slit-spacing=, =--perspective=, =--sweep-rate= | As in [[#settings][Settings]] |
+| =-f=, =--force=            | Write over the video file if it is already there                |
+| =-q=, =--quiet=            | Say nothing unless something goes wrong                         |
+
+Lengths take a unit: =30s= (or just =30=), =1500ms=, =2m=, =1h=, or
+=900f= for a number of frames. Anything not given on the command line
+is as the setup says, and failing that as your own settings. With no
+=--output= the video goes where REC would put it.
+
+Ctrl-C stops a render and still closes the file properly, with the
+frames made so far. =render= exits with 0 when the video is made, 1
+when it could not be, 2 when the command line is wrong, and 130 when
+stopped by Ctrl-C.
+
 ** Appearance
 :PROPERTIES:
 :CUSTOM_ID: appearance
@@ -677,7 +749,7 @@ same program, built both ways, will not match pixel for pixel.
 
 | Folder        | What is in it                                                          |
 |---------------+------------------------------------------------------------------------|
-| =main/=         | The program's entry point                                              |
+| =main/=         | The program's entry point, the command line, and rendering (=Render.h=) |
 | =gui/include/=  | The main window, the dialogs, settings, setups and sharing             |
 | =gui/ui/=       | The Cambalache project, and the UI files and resources made from it    |
 | =gels/include/= | Gel sources, the scanner (=SlitScan.h=), the recorder and video encoding |
@@ -686,6 +758,7 @@ same program, built both ways, will not match pixel for pixel.
 | =docs/=         | Notes, and the images in this README                                   |
 | =data/=         | Desktop entry, AppStream metadata and icon                             |
 | =packaging/=    | The Flatpak manifest and the AUR packages                              |
+| =third_party/=  | Hekate, the command-line parser (a git submodule)                     |
 
 ** How it fits together
 

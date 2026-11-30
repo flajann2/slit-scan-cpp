@@ -324,11 +324,16 @@ namespace Gel {
         GError* error = nullptr;
         // ffmpeg's errors go to our own standard error, where the
         // user can read them.
+        //
+        // It gets a process group of its own, so that Ctrl-C in the
+        // terminal reaches us and not it: we then end the video and
+        // ffmpeg closes the file properly. Even if we are killed
+        // outright, ffmpeg sees its pipe close and finishes the file.
         if (!g_spawn_async_with_pipes(nullptr, argv.data(), nullptr
                                       , GSpawnFlags(G_SPAWN_SEARCH_PATH
                                                     | G_SPAWN_DO_NOT_REAP_CHILD
                                                     | G_SPAWN_STDOUT_TO_DEV_NULL)
-                                      , nullptr, nullptr
+                                      , [](gpointer) { setpgid(0, 0); }, nullptr
                                       , &sink->pid, &sink->fd, nullptr, nullptr
                                       , &error)) {
           cerr << "SlitScan: cannot start ffmpeg: " << (error ? error->message : "?") << endl;

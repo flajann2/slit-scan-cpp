@@ -127,7 +127,7 @@ namespace Gel {
       Job job;
       job.kind = Job::Kind::Configure;
       job.params = params_;
-      if (jobs.try_enqueue(std::move(job))) {
+      if (submit(std::move(job))) {
         requested = params_;
         configured = true;
       }
@@ -156,7 +156,7 @@ namespace Gel {
       job.gel = gel;
       job.pose = pose;
       job.epoch = frame_epoch.load();
-      jobs.try_enqueue(std::move(job)); // if we are swamped, drop it
+      submit(std::move(job)); // if we are swamped, drop it (unless lossless)
     }
 
     // Call when playback stops. Ticks that are still waiting their
@@ -170,7 +170,7 @@ namespace Gel {
     void resume() {
       Job job;
       job.kind = Job::Kind::Resume;
-      jobs.try_enqueue(std::move(job));
+      submit(std::move(job));
     }
 
     // Starts writing the finished frames to a video file, one per
@@ -212,7 +212,7 @@ namespace Gel {
       emitted_index = -1;
       Job job;
       job.kind = Job::Kind::Clear;
-      jobs.try_enqueue(std::move(job));
+      submit(std::move(job));
     }
 
     // A side has no gel any more: forget its frame. What it has
@@ -224,7 +224,7 @@ namespace Gel {
       (side == Side::Left ? drop_left_requested : drop_right_requested) = true;
       Job job;
       job.kind = Job::Kind::Clear;
-      jobs.try_enqueue(std::move(job));
+      submit(std::move(job));
     }
 
     // The finished frames, RGB, emitted in the GUI thread.
@@ -245,6 +245,28 @@ namespace Gel {
     // the moment to send that side its next gel.
     sigc::signal<void(Side)>& signal_pass_finished() { return m_sig_pass_finished; }
 
+    // ---- For a render with no window (see main/include/Render.h),
+    // which drives the scanner itself, on a clock of its own, and
+    // must have every frame of the video.
+
+    // Lossless, nothing is ever dropped: when the worker is behind,
+    // configure(), push_frame() and tick() wait for it instead.
+    // Never for the GUI, which must not stall.
+    void set_lossless(bool on) { lossless = on; }
+
+    // A tick, as the tick server would give it: one more output
+    // frame, as of `when`. The tick server is not running then.
+    void tick(time_stamp when) { on_tick(when); }
+
+    // Waits until the worker has done everything asked of it so
+    // far, the frame of the last tick included. Whatever it had to
+    // tell (signal_next_frame(), signal_pass_finished()) is then
+    // waiting in the main context, to be had by iterating it.
+    void wait_idle() {
+      std::unique_lock<std::mutex> lock(idle_mutex);
+      idle_cv.wait(lock, [this] { return jobs_done == jobs_submitted; });
+    }
+
   protected:
     // GUI thread. Ask the worker for the next output frame.
     void on_tick(time_stamp tick) {
@@ -252,7 +274,7 @@ namespace Gel {
       job.kind = Job::Kind::Tick;
       job.ts = tick;
       job.epoch = epoch.load();
-      jobs.try_enqueue(std::move(job));
+      submit(std::move(job));
     }
 
     // GUI thread, by way of the dispatcher.
@@ -281,6 +303,32 @@ namespace Gel {
     }
 
   private:
+    struct Job; // below
+
+    // Hands a job to the worker. Returns false if it was dropped:
+    // the queue was full (never when lossless) or shut down.
+    bool submit(Job&& job) {
+      {
+        lockguard lock(idle_mutex);
+        ++jobs_submitted;
+      }
+      const bool taken = lossless ? jobs.enqueue(std::move(job))
+                                  : jobs.try_enqueue(std::move(job));
+      if (!taken) {
+        lockguard lock(idle_mutex);
+        --jobs_submitted;
+        idle_cv.notify_all();
+      }
+      return taken;
+    }
+
+    // the worker has done one more job
+    void job_done() {
+      lockguard lock(idle_mutex);
+      ++jobs_done;
+      idle_cv.notify_all();
+    }
+
     struct Job {
       enum class Kind { Configure, Frame, Tick, Resume, Clear };
       Kind kind = Kind::Tick;
@@ -332,6 +380,11 @@ namespace Gel {
 
     // ---- shared between the two threads
     GelQueue<Job> jobs;
+    bool lossless = false;  // see set_lossless(); set before the first job
+    std::mutex idle_mutex;  // guards the two counts; see wait_idle()
+    std::condition_variable idle_cv;
+    unsigned long long jobs_submitted = 0;
+    unsigned long long jobs_done = 0;
     std::atomic<unsigned> epoch{0}; // goes up each time playback stops
     std::atomic<unsigned> frame_epoch{0};          // goes up with clear() and drop_side()
     std::atomic<bool> clear_requested{false};      // see clear()
@@ -459,6 +512,7 @@ namespace Gel {
         case Job::Kind::Clear:
           break; // done above; this job was only to wake us
         }
+        job_done();
       }
     }
 

@@ -26,7 +26,8 @@ link_directories(${GTK4_LIBRARY_DIRS} ${FREETYPE_LIBRARY_DIRS})
 
 target_link_libraries(slitscan PRIVATE
   GuiLib
-  yaml-cpp::yaml-cpp)
+  yaml-cpp::yaml-cpp
+  hekate::hekate)
 
 # libzip: Export and Import of setups
 pkg_check_modules(LIBZIP REQUIRED IMPORTED_TARGET libzip)

@@ -218,13 +218,15 @@ modules:
       - -DENABLE_PLAYGROUND=OFF
       - -DSLITSCAN_REGENERATE_UI=OFF
     sources:
-      ### Flathub
+      ### Flathub. A git source checks out submodules as well, so
+      ### hekate (third_party/hekate) comes along by itself.
       ### - type: git
       ###   url: https://github.com/flajann2/slit-scan-cpp.git
       ###   tag: v0.2.2
       ###   commit: <full commit hash of the tag>
 
-      ### Local
+      ### Local. The folder as it is, so the hekate submodule must
+      ### be checked out: git submodule update --init
       - type: dir
         path: ../..
         skip:

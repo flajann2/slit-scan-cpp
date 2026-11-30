@@ -30,14 +30,19 @@ configure_file(
   "${CMAKE_BINARY_DIR}/generated/Version.h"
   @ONLY)
 
-include(FetchContent)
-### FetchContent_Declare(
-###    hekate
-###    GIT_REPOSITORY https://github.com/flajann2/hekate.git
-###    GIT_TAG master
-### )
-### FetchContent_MakeAvailable(hekate)
-### include_directories(${hekate_SOURCE_DIR}/include)
+# Hekate, the command-line parser: a git submodule in third_party/.
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/third_party/hekate/include/hekate/hekate.h")
+  message(FATAL_ERROR
+    "third_party/hekate is empty: the submodule has not been fetched.\n"
+    "Run: git submodule update --init")
+endif()
+# Only its headers are used, so it is not added as a subproject:
+# that would bring its install rules along, and our packages would
+# install hekate's headers and CMake files too.
+add_library(hekate INTERFACE)
+add_library(hekate::hekate ALIAS hekate)
+target_include_directories(hekate SYSTEM INTERFACE
+  "${CMAKE_SOURCE_DIR}/third_party/hekate/include")
 
 find_package(yaml-cpp REQUIRED)
 include_directories(${YAML_CPP_INCLUDE_DIRS})

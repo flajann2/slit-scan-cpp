@@ -22,6 +22,8 @@
 // squeezing them a second time only costs time.
 #pragma once
 
+#include <functional>
+
 #include <zip.h>
 
 #include <algorithm>
@@ -140,6 +142,28 @@ namespace Gui {
     // not one Import will unpack; nothing is left behind then.
     static std::string import_from(const std::string& zip_pathname
                                    , const std::filesystem::path& fallback_folder) {
+      return unpack(zip_pathname, [&] { return new_folder_for(zip_pathname, fallback_folder); });
+    }
+
+    // Unpacks a setup zip into `folder`, which must exist, and
+    // returns the full pathname of the setup file in it. For a
+    // render, which unpacks into a folder of its own making and
+    // takes it away afterwards. Throws as import_from() does; what
+    // was written into `folder` is then taken away again, though
+    // not `folder` itself.
+    static std::string unpack_into(const std::string& zip_pathname
+                                   , const std::filesystem::path& folder) {
+      return unpack(zip_pathname, [&] { return folder; }, false);
+    }
+
+  private:
+    // What Import and unpack_into() have in common. `make_folder`
+    // gives the folder to unpack into, once the zip has been looked
+    // over; `owns_folder` says whether that folder is ours to take
+    // away should things go wrong.
+    static std::string unpack(const std::string& zip_pathname
+                              , const std::function<std::filesystem::path()>& make_folder
+                              , bool owns_folder = true) {
       namespace fs = std::filesystem;
 
       int error_code = 0;
@@ -194,7 +218,7 @@ namespace Gui {
         if (setup_entry.empty())
           throw std::runtime_error("there is no setup file (.yaml) in it.");
 
-        folder = new_folder_for(zip_pathname, fallback_folder);
+        folder = make_folder();
 
         for (const auto& file : files)
           extract(zip, file.index, folder / fs::path(file.name));
@@ -205,13 +229,17 @@ namespace Gui {
       } catch (const std::exception& e) {
         zip_discard(zip);
         std::error_code ignore;
-        if (!folder.empty())
-          fs::remove_all(folder, ignore); // ours, and only half filled
+        if (!folder.empty()) {
+          if (owns_folder)
+            fs::remove_all(folder, ignore); // ours, and only half filled
+          else
+            for (const auto& entry : fs::directory_iterator(folder, ignore))
+              fs::remove_all(entry.path(), ignore);
+        }
         throw std::runtime_error("Could not import " + zip_pathname + ": " + e.what());
       }
     }
 
-  private:
     // Puts one file into the zip, stored as it is.
     static void add_file(zip_t* zip, const std::string& entry, const std::string& source_path) {
       // 0 for the length means the whole file; it is read when the

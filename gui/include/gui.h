@@ -65,6 +65,7 @@ namespace Gui {
 #include <GelAsset.h>
 #include <Setup.h>
 #include <SetupArchive.h>
+#include <Playback.h>
 #include <UserState.h>
 #include <GelSelection.h>
 #include <AppWindow.h>

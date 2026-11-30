@@ -172,9 +172,19 @@ readme-check: ## Fail if .github/README.md is older than README.org
 
 # ------------------------------------------------------------- release -------
 
-dist: ## Source tarball of the last commit (git HEAD = jj @-)
+# git archive leaves submodules out, so hekate is archived on its
+# own, at the commit HEAD records for it, and the two are joined.
+HEKATE_DIR    := third_party/hekate
+HEKATE_COMMIT  = $(shell git rev-parse HEAD:$(HEKATE_DIR))
+
+dist: ## Source tarball of the last commit (git HEAD = jj @-), hekate included
 	@mkdir -p dist
-	git archive --format=tar.gz --prefix=$(PKG_NAME)-$(VERSION)/ -o $(TARBALL) HEAD
+	git archive --format=tar --prefix=$(PKG_NAME)-$(VERSION)/ -o dist/main.tar HEAD
+	git -C $(HEKATE_DIR) archive --format=tar \
+	  --prefix=$(PKG_NAME)-$(VERSION)/$(HEKATE_DIR)/ -o $(CURDIR)/dist/hekate.tar $(HEKATE_COMMIT)
+	tar --concatenate -f dist/main.tar dist/hekate.tar
+	gzip -9n < dist/main.tar > $(TARBALL)
+	rm -f dist/main.tar dist/hekate.tar
 	@echo "Created $(TARBALL)"
 
 tag: ## Tag the last commit as v<version>
@@ -249,6 +259,9 @@ aur-prepare: ## Set pkgver, update checksums and .SRCINFO for slit-scan
 	@git ls-remote --exit-code --tags $(GITHUB_REMOTE) $(TAG) >/dev/null || \
 	  { echo "$(TAG) is not on $(GITHUB_REMOTE); run 'make tag tag-push' first."; exit 1; }
 	sed -i -E 's/^pkgver=.*/pkgver=$(VERSION)/; s/^pkgrel=.*/pkgrel=$(PKGREL)/' $(AUR_SRC)/PKGBUILD
+	@hk=$$(git rev-parse $(TAG):$(HEKATE_DIR) 2>/dev/null) || \
+	  { echo "$(TAG) records no $(HEKATE_DIR) submodule"; exit 1; }; \
+	  sed -i -E "s/^_hekate_commit=.*/_hekate_commit=$$hk/" $(AUR_SRC)/PKGBUILD
 	cp $(AUR_SRC)/PKGBUILD $(AUR_DEST)/PKGBUILD
 	cd $(AUR_DEST) && updpkgsums && makepkg --printsrcinfo > .SRCINFO
 	cp $(AUR_DEST)/PKGBUILD $(AUR_SRC)/PKGBUILD

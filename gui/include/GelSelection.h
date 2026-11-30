@@ -116,6 +116,17 @@ namespace Gui {
 
     static unique_ptr<GelSelection> create() { return make_unique<GelSelection>(); }
 
+    // Opens a setup named on the command line: a setup zip (.hal,
+    // or .zip) is imported, as Import does, and anything else is
+    // loaded, as Load does. Problems are told the way those tell them.
+    void open(const std::string& pathname) {
+      const auto ext = std::filesystem::path(pathname).extension().string();
+      if (ext == SetupArchive::extension || ext == ".zip")
+        import_setup(pathname);
+      else
+        load_setup(pathname);
+    }
+
   protected:
     // ---- Load, Save and Save as. A setup is everything there is to
     // set: the settings, the video configuration, and the gels of
@@ -725,30 +736,16 @@ namespace Gui {
     // What the scanner should be doing, from the global settings
     // and the video configuration.
     Gel::SlitScan::Params scan_params() {
-      const auto& ms = obtain_main_settings();
-      const auto& vc = VideoConfig::obtain_video_configiguration();
-
-      Gel::SlitScan::Params params;
-      params.width  = vc.res_width;
-      params.height = vc.res_height;
-      params.effect = vc.effect;
-      params.slit_width   = ms.slit_width;
-      params.slit_spacing = ms.slit_spacing;
-      params.perspective_factor = ms.perspective_factor;
-      params.sweep_rate = ms.sweep_rate;
-
       // the slit sweeps across still images, and holds still for
       // videos and cameras, which move by themselves.
       auto active_left  = active_gel(GelAsset::Placement::left);
       auto active_right = active_gel(GelAsset::Placement::right);
-      params.sweep_left  = !active_left  || !active_left->source().is_moving();
-      params.sweep_right = !active_right || !active_right->source().is_moving();
-
-      // with several gels on a side, the slit crosses each one
-      // once and then it is the next one's turn.
-      params.sequence_left  = gels_of(GelAsset::Placement::left).size() > 1;
-      params.sequence_right = gels_of(GelAsset::Placement::right).size() > 1;
-      return params;
+      return Playback::scan_params(obtain_main_settings()
+                                   , VideoConfig::obtain_video_configiguration()
+                                   , active_left  && active_left->source().is_moving()
+                                   , active_right && active_right->source().is_moving()
+                                   , gels_of(GelAsset::Placement::left).size()
+                                   , gels_of(GelAsset::Placement::right).size());
     }
 
     // Where a recording goes: the path from the video configuration
@@ -756,16 +753,11 @@ namespace Gui {
     // time, in the folder set in the Settings dialog, which is the
     // user's Videos folder unless another was chosen.
     std::string recording_pathname(const VideoConfig::Configuration& vc) {
-      if (!vc.pathnname.empty())
-        return vc.pathnname;
-
       std::string note;
-      const std::string dir = Paths::video_folder(obtain_main_settings().video_folder, note);
+      const std::string pathname = Playback::recording_pathname(vc, obtain_main_settings(), note);
       if (!note.empty())
         cout << note << endl;
-
-      const auto stamp = Glib::DateTime::create_now_local().format("%Y%m%d-%H%M%S");
-      return Glib::build_filename(dir, "slitscan-" + stamp.raw() + "." + vc.format);
+      return pathname;
     }
 
     // PLAY is a toggle: the first click starts the scan and the
@@ -776,7 +768,7 @@ namespace Gui {
 
       if (playing) {
         const auto& vc = VideoConfig::obtain_video_configiguration();
-        const double fps = (vc.frames_per_sec > 0.0) ? vc.frames_per_sec : 30.0;
+        const double fps = Playback::fps_of(vc);
 
         slit_scan->configure(scan_params());
         slit_scan->resume();
@@ -822,7 +814,7 @@ namespace Gui {
     // then, and the round carries on from it.
 
     // how long a gel with no end of its own has, in seconds
-    static constexpr double endless_gel_seconds = 10.0;
+    static constexpr double endless_gel_seconds = Playback::endless_gel_seconds;
 
     // whose turn it is on a side
     struct Turn {
@@ -854,13 +846,7 @@ namespace Gui {
 
     // does this gel go on for ever, as far as taking turns goes?
     bool is_endless(const shared_ptr<Gui::GelAsset>& ga) {
-      if (!ga)
-        return false;
-      switch (ga->get_kind()) {
-      case GelAsset::Kind::camera: return true;
-      case GelAsset::Kind::video:  return false;
-      default:                     return obtain_main_settings().sweep_rate == 0.0;
-      }
+      return ga && Playback::is_endless(ga->get_kind(), obtain_main_settings().sweep_rate);
     }
 
     // It is the turn of gel number `index` on a side.
@@ -949,7 +935,7 @@ namespace Gui {
 
       const auto& vc = VideoConfig::obtain_video_configiguration();
       const auto params = scan_params();
-      const double fps = (vc.frames_per_sec > 0.0) ? vc.frames_per_sec : 30.0;
+      const double fps = Playback::fps_of(vc);
       recording_to = recording_pathname(vc);
 
       Gel::Recorder::Request request;

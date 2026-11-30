@@ -26,14 +26,25 @@ public:
     // registered with it, and from the program's name for the rest,
     // so the program's name is made the application ID too.
     Glib::set_prgname(appname);
-    // the command line: slitscan --no-splash (and --help lists it)
-    add_main_option_entry(Gio::Application::OptionType::BOOL, "no-splash", '\0'
-                          , "Start without the splash screen");
-    signal_handle_local_options().connect(
-      sigc::mem_fun(*this, &SlitScanApp::on_local_options), false);
   }
 
-  static SlitScanApp& get_ss_app() { return ss_app; }
+  // ---- What the command line asked for (see main.cpp). Set
+  // before run(), which is then given no arguments of its own.
+
+  void set_show_splash(bool show) { show_splash = show; }
+
+  // a setup to open once the window is up; see GelSelection::open()
+  void set_setup_to_open(std::string pathname) { setup_to_open = std::move(pathname); }
+
+  // Made the first time it is asked for, and not before: gtkmm's
+  // Application starts GTK as it is made, and GTK cannot start
+  // without a display. Made at program start, as it once was, it
+  // ended every run on a machine with no display -- a render, or
+  // just --help -- before main() was even reached.
+  static SlitScanApp& get_ss_app() {
+    static SlitScanApp ss_app;
+    return ss_app;
+  }
 
   friend int main(int argc, char* argv[]);
   
@@ -56,14 +67,12 @@ protected:
       splash = make_unique<Gui::Splash>();
       splash->show();
     }
-  }
 
-  // The options given on the command line. This comes before
-  // on_startup().
-  int on_local_options(const Glib::RefPtr<Glib::VariantDict>& options) {
-    if (options && options->contains("no-splash"))
-      show_splash = false;
-    return -1; // carry on and start
+    // A setup from the command line is opened once the main loop
+    // is running, so that anything it has to tell the user has a
+    // window to be shown over.
+    if (!setup_to_open.empty())
+      Glib::signal_idle().connect_once([this] { gel_selection->open(setup_to_open); });
   }
 
 private:
@@ -73,8 +82,8 @@ private:
   unique_ptr<Gui::GelSelection> gel_selection;
   unique_ptr<Gui::Splash> splash;
   bool show_splash = true;
+  std::string setup_to_open;
 
-  static SlitScanApp ss_app;
 };
 
 using SSA = class SlitScanApp;

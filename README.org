@@ -535,7 +535,119 @@ is as the setup says, and failing that as your own settings. With no
 Ctrl-C stops a render and still closes the file properly, with the
 frames made so far. =render= exits with 0 when the video is made, 1
 when it could not be, 2 when the command line is wrong, and 130 when
-stopped by Ctrl-C.
+stopped by Ctrl-C. A render stopped by Ctrl-C stops a script or loop
+it is part of as well, in any shell.
+
+*** Examples
+:PROPERTIES:
+:CUSTOM_ID: render-examples
+:END:
+
+A small, quick preview, to see whether a setup is worth a full render:
+
+#+begin_src shell
+slitscan render sunset.hal -o preview.mp4 -d 5s -s 640x400 -r 24
+#+end_src
+
+Thirty seconds that start with the picture already full. Without
+=--preroll= a video starts black and fills in from the middle; twenty
+seconds of scanning first is usually plenty:
+
+#+begin_src shell
+slitscan render sunset.hal -o sunset.mp4 -d 30s --preroll 20s
+#+end_src
+
+An exact number of frames, say for a piece of music cut to frames.
+Frames are at the setup's own frame rate unless =--fps= says
+otherwise, so at 25 frames a second this is 36 seconds:
+
+#+begin_src shell
+slitscan render sunset.hal -o loop.mp4 -d 900f
+#+end_src
+
+The extension of =--output= chooses the format. A codec the format
+cannot hold is replaced by the format's own (VP9 for WebM), and
+=--codec= chooses among the ones it can:
+
+#+begin_src shell
+slitscan render sunset.hal -o sunset.webm
+slitscan render sunset.hal -o sunset.mkv --codec av1
+#+end_src
+
+The same setup as a horizontal scan, and with wider slits, more
+perspective and a slower sweep, without touching the setup itself:
+
+#+begin_src shell
+slitscan render sunset.hal -o tunnel.mp4 --effect horizontal
+slitscan render sunset.hal -o wide.mp4 --slit-width 6 --perspective 20 --sweep-rate 0.1
+#+end_src
+
+With no =--output=, the video goes to your recordings folder (see
+[[#settings][Settings]]), named for the time, as REC names its files:
+
+#+begin_src shell
+slitscan render sunset.hal -d 1m
+#+end_src
+
+*** Scripting renders
+:PROPERTIES:
+:CUSTOM_ID: scripting-renders
+:END:
+
+=render= is made to be scripted: it needs no window, says nothing
+with =--quiet= unless something goes wrong, and its exit status says
+how it went. =--force= lets a script render the same files again.
+
+Every setup in a folder, each to a video of the same name. In fish:
+
+#+begin_src fish
+for setup in *.hal
+    slitscan render $setup -o (path change-extension mp4 $setup) -d 30s --preroll 20s -q -f
+    or echo "failed: $setup"
+end
+#+end_src
+
+In bash:
+
+#+begin_src bash
+for setup in *.hal; do
+    slitscan render "$setup" -o "${setup%.*}.mp4" -d 30s --preroll 20s -q -f ||
+        echo "failed: $setup"
+done
+#+end_src
+
+A setup that fails (a missing gel, say) is reported and the loop goes
+on to the next; Ctrl-C stops the whole loop.
+
+One setting tried several ways, to compare them side by side. In
+fish:
+
+#+begin_src fish
+for p in 5 10 20 40
+    slitscan render sunset.hal -o sunset-p$p.mp4 --perspective $p -d 10s -q -f
+end
+#+end_src
+
+Several renders at once. A render keeps one core busy scanning, and
+the encoder takes a few more, so on a machine with many cores two or
+three side by side finish sooner than one after another. Put =&=
+after the =slitscan= line of either loop above, and =wait= after the
+loop:
+
+#+begin_src fish
+for setup in *.hal
+    slitscan render $setup -o (path change-extension mp4 $setup) -d 30s -q -f &
+end
+wait
+#+end_src
+
+A long render on another machine, over SSH, that carries on when you
+log out. With no terminal to write to, the progress line is left out
+and the log gets just the summary:
+
+#+begin_src shell
+nohup slitscan render big.hal -o big.mp4 -d 10m --preroll 20s -f > big.log 2>&1 &
+#+end_src
 
 ** Appearance
 :PROPERTIES:

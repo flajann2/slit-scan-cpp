@@ -90,8 +90,9 @@ namespace Render {
   // ---- Ctrl-C finishes the video at the frame it has got to,
   // rather than leaving a file the encoder never closed.
 
+  // the signal that stopped us (SIGINT or SIGTERM), or 0
   inline volatile std::sig_atomic_t interrupted = 0;
-  inline void on_interrupt(int) { interrupted = 1; }
+  inline void on_interrupt(int signal) { interrupted = signal; }
 
   // ---- A folder of our own for an unpacked setup zip, gone again
   // when we are.
@@ -666,14 +667,29 @@ namespace Render {
   };
 
   // Renders, and returns the exit code: 0 when the video is done,
-  // 1 when it could not be, 130 when it was cut short by Ctrl-C.
+  // 1 when it could not be.
+  //
+  // Cut short by Ctrl-C (or SIGTERM), it does not return at all.
+  // Once the file is closed and the temporary folder gone, the
+  // signal is raised again with its default action, so that we die
+  // of it. That is how the shell knows we were interrupted rather
+  // than finished: bash goes on to the next command of a script or
+  // loop when a program merely exits, even with 130, but stops when
+  // the program was killed by the Ctrl-C. Its status is then 130
+  // (128 + SIGINT) all the same.
   inline int render(const Options& options) {
+    int result = 1;
     try {
       Renderer renderer(options);
-      return renderer.run();
+      result = renderer.run();
     } catch (const failure& e) {
       std::cerr << "slitscan render: " << e.what() << '\n';
-      return 1;
     }
+    if (const int signal = interrupted) {
+      std::cerr.flush();
+      std::signal(signal, SIG_DFL);
+      std::raise(signal);
+    }
+    return result;
   }
 }

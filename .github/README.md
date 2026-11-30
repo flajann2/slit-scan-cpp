@@ -138,6 +138,14 @@ FFmpeg is used at run time, not when building. Without it Slit Scan still record
 
 ## Build and run
 
+The command-line parser, [Hekate](https://github.com/flajann2/hekate), is a git submodule in `third_party/hekate`. Clone with `--recurse-submodules`, or fetch it in a clone you already have:
+
+```shell
+git submodule update --init
+```
+
+Then:
+
 ```shell
 cmake -S . -B build -GNinja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 ninja -C build
@@ -182,10 +190,20 @@ touch gui/ui/*.ui gui/ui/resources.c
 
 ## Command line
 
-| Option        | What it does                    |
-|------------- |------------------------------- |
-| `--no-splash` | Start without the splash screen |
-| `--help`      | List the options                |
+With no command, `slitscan` opens the window. A setup named on the command line is opened in it: a `.yaml` is loaded, as Load does, and a `.hal` is imported, as Import does.
+
+```shell
+slitscan
+slitscan --no-splash sunset.hal
+```
+
+| Option            | What it does                    |
+|----------------- |------------------------------- |
+| `--no-splash`     | Start without the splash screen |
+| `-V`, `--version` | Show the version                |
+| `-h`, `--help`    | List the options and commands   |
+
+`slitscan render` makes a video of a setup with no window (see [Rendering](#rendering)); `slitscan render --help` lists its options.
 
 ![img](/docs/images/splash.png)
 
@@ -360,6 +378,126 @@ Recordings go to the folder set on the Video page of [Settings](#settings), whic
 When the `ffmpeg` program is installed, Slit Scan uses it to encode, with settings chosen to keep up with the scan as it happens, and writes files that phones and messaging apps play: `yuv420p`, and for MP4 and MOV the index at the front of the file. Without it, OpenCV's own writer is used; it offers fewer codecs, and some of them cannot keep up in real time.
 
 
+<a id="rendering"></a>
+
+## Rendering
+
+`slitscan render` makes a video of a setup with no window at all, so it also runs over SSH, in a script, or on a machine with no display:
+
+```shell
+slitscan render sunset.hal -o sunset.mp4 --duration 30s
+```
+
+A render is not a recording of the scan as it plays. It keeps a clock of its own: every frame of the video is one tick, each video gel shows the frame due at that moment by its own frame rate, and nothing is dropped, however long a frame takes. So it runs as fast as your machine can go, faster or slower than real time, and the same setup gives the same video every time. Gels take turns just as they do when playing. Images and videos can be gels; a camera cannot, since a render is not live.
+
+| Option                                                            | What it does                                                  |
+|----------------------------------------------------------------- |------------------------------------------------------------- |
+| `-o`, `--output` *file*                                           | The video file; its extension says the format                 |
+| `-d`, `--duration` *length*                                       | How long the video is; 10 seconds unless you say              |
+| `--preroll` *length*                                              | Scanning before the video starts, so that it starts full      |
+| `-r`, `--fps` *number*                                            | Frames per second; any rate, not only the ones in Video Setup |
+| `-s`, `--size` *W* `x` *H*                                        | The size, as `1920x1080`; any size, not only the presets      |
+| `--format` *name*                                                 | `mp4`, `avi`, `mov`, `webm`, `mkv` or `ogg`                   |
+| `--codec` *name*                                                  | `h264`, `h265`, `vp9` or `av1`                                |
+| `--effect` *name*                                                 | `vertical` or `horizontal`                                    |
+| `--slit-width`, `--slit-spacing`, `--perspective`, `--sweep-rate` | As in [Settings](#settings)                                   |
+| `-f`, `--force`                                                   | Write over the video file if it is already there              |
+| `-q`, `--quiet`                                                   | Say nothing unless something goes wrong                       |
+
+Lengths take a unit: `30s` (or just `30`), `1500ms`, `2m`, `1h`, or `900f` for a number of frames. Anything not given on the command line is as the setup says, and failing that as your own settings. With no `--output` the video goes where REC would put it.
+
+Ctrl-C stops a render and still closes the file properly, with the frames made so far. `render` exits with 0 when the video is made, 1 when it could not be, 2 when the command line is wrong, and 130 when stopped by Ctrl-C. A render stopped by Ctrl-C stops a script or loop it is part of as well, in any shell.
+
+
+### Examples
+
+A small, quick preview, to see whether a setup is worth a full render:
+
+```shell
+slitscan render sunset.hal -o preview.mp4 -d 5s -s 640x400 -r 24
+```
+
+Thirty seconds that start with the picture already full. Without `--preroll` a video starts black and fills in from the middle; twenty seconds of scanning first is usually plenty:
+
+```shell
+slitscan render sunset.hal -o sunset.mp4 -d 30s --preroll 20s
+```
+
+An exact number of frames, say for a piece of music cut to frames. Frames are at the setup's own frame rate unless `--fps` says otherwise, so at 25 frames a second this is 36 seconds:
+
+```shell
+slitscan render sunset.hal -o loop.mp4 -d 900f
+```
+
+The extension of `--output` chooses the format. A codec the format cannot hold is replaced by the format's own (VP9 for WebM), and `--codec` chooses among the ones it can:
+
+```shell
+slitscan render sunset.hal -o sunset.webm
+slitscan render sunset.hal -o sunset.mkv --codec av1
+```
+
+The same setup as a horizontal scan, and with wider slits, more perspective and a slower sweep, without touching the setup itself:
+
+```shell
+slitscan render sunset.hal -o tunnel.mp4 --effect horizontal
+slitscan render sunset.hal -o wide.mp4 --slit-width 6 --perspective 20 --sweep-rate 0.1
+```
+
+With no `--output`, the video goes to your recordings folder (see [Settings](#settings)), named for the time, as REC names its files:
+
+```shell
+slitscan render sunset.hal -d 1m
+```
+
+
+### Scripting renders
+
+`render` is made to be scripted: it needs no window, says nothing with `--quiet` unless something goes wrong, and its exit status says how it went. `--force` lets a script render the same files again.
+
+Every setup in a folder, each to a video of the same name. In fish:
+
+```fish
+for setup in *.hal
+    slitscan render $setup -o (path change-extension mp4 $setup) -d 30s --preroll 20s -q -f
+    or echo "failed: $setup"
+end
+```
+
+In bash:
+
+```bash
+for setup in *.hal; do
+    slitscan render "$setup" -o "${setup%.*}.mp4" -d 30s --preroll 20s -q -f ||
+        echo "failed: $setup"
+done
+```
+
+A setup that fails (a missing gel, say) is reported and the loop goes on to the next; Ctrl-C stops the whole loop.
+
+One setting tried several ways, to compare them side by side. In fish:
+
+```fish
+for p in 5 10 20 40
+    slitscan render sunset.hal -o sunset-p$p.mp4 --perspective $p -d 10s -q -f
+end
+```
+
+Several renders at once. A render keeps one core busy scanning, and the encoder takes a few more, so on a machine with many cores two or three side by side finish sooner than one after another. Put `&` after the `slitscan` line of either loop above, and `wait` after the loop:
+
+```fish
+for setup in *.hal
+    slitscan render $setup -o (path change-extension mp4 $setup) -d 30s -q -f &
+end
+wait
+```
+
+A long render on another machine, over SSH, that carries on when you log out. With no terminal to write to, the progress line is left out and the log gets just the summary:
+
+```shell
+nohup slitscan render big.hal -o big.mp4 -d 10m --preroll 20s -f > big.log 2>&1 &
+```
+
+
 ## Appearance
 
 Slit Scan has no theme of its own. Its buttons, dialogs and panels are drawn by GTK in whatever theme your desktop uses, and it follows the desktop's light or dark preference as that changes, while it is running.
@@ -527,7 +665,7 @@ The GTK in the runtime is also not the GTK on your computer, and Adwaita itself 
 
 | Folder          | What is in it                                                            |
 |--------------- |------------------------------------------------------------------------ |
-| `main/`         | The program's entry point                                                |
+| `main/`         | The program's entry point, the command line, and rendering (`Render.h`)  |
 | `gui/include/`  | The main window, the dialogs, settings, setups and sharing               |
 | `gui/ui/`       | The Cambalache project, and the UI files and resources made from it      |
 | `gels/include/` | Gel sources, the scanner (`SlitScan.h`), the recorder and video encoding |
@@ -536,6 +674,7 @@ The GTK in the runtime is also not the GTK on your computer, and Adwaita itself 
 | `docs/`         | Notes, and the images in this README                                     |
 | `data/`         | Desktop entry, AppStream metadata and icon                               |
 | `packaging/`    | The Flatpak manifest and the AUR packages                                |
+| `third_party/`  | Hekate, the command-line parser (a git submodule)                        |
 
 
 ## How it fits together

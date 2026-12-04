@@ -121,12 +121,14 @@ The Flatpak carries its own FFmpeg, with all four recording formats. Its setting
 | libzip              | sharing setups (`.hal` files)        |
 | FreeType, GLib      | text, resources                      |
 | FFmpeg              | recording (strongly recommended)     |
+| Hekate 0.3 or newer | the command line (or the submodule)  |
 | Cambalache          | only for changing the UI design      |
 
 On Arch Linux:
 
 ```shell
 sudo pacman -S clang cmake ninja gtkmm-4.0 opencv yaml-cpp libzip ffmpeg
+aura -A hekate
 ```
 
 `make deps` does the same through [aura](https://github.com/fosskers/aura), if you have it.
@@ -138,11 +140,13 @@ FFmpeg is used at run time, not when building. Without it Slit Scan still record
 
 ## Build and run
 
-The command-line parser, [Hekate](https://github.com/flajann2/hekate), is a git submodule in `third_party/hekate`. Clone with `--recurse-submodules`, or fetch it in a clone you already have:
+The command-line parser, [Hekate](https://github.com/flajann2/hekate), is header-only. On Arch it is in the AUR (`hekate`, or `hekate-git`), and CMake uses it when it is installed. Elsewhere it comes from the git submodule in `third_party/hekate`: clone with `--recurse-submodules`, or fetch it in a clone you already have:
 
 ```shell
 git submodule update --init
 ```
+
+`-DSLITSCAN_HEKATE=SYSTEM` insists on the installed Hekate (the AUR packages build this way), and `-DSLITSCAN_HEKATE=BUNDLED` on the submodule; the default, `AUTO`, takes the installed one if it is there.
 
 Then:
 
@@ -663,18 +667,18 @@ The GTK in the runtime is also not the GTK on your computer, and Adwaita itself 
 
 ## Layout of the source
 
-| Folder          | What is in it                                                            |
-|--------------- |------------------------------------------------------------------------ |
-| `main/`         | The program's entry point, the command line, and rendering (`Render.h`)  |
-| `gui/include/`  | The main window, the dialogs, settings, setups and sharing               |
-| `gui/ui/`       | The Cambalache project, and the UI files and resources made from it      |
-| `gels/include/` | Gel sources, the scanner (`SlitScan.h`), the recorder and video encoding |
-| `maths/`        | Reserved                                                                 |
-| `playground/`   | Experiments, including `SSTest.cpp`, where the slit-scan algorithm began |
-| `docs/`         | Notes, and the images in this README                                     |
-| `data/`         | Desktop entry, AppStream metadata and icon                               |
-| `packaging/`    | The Flatpak manifest and the AUR packages                                |
-| `third_party/`  | Hekate, the command-line parser (a git submodule)                        |
+| Folder          | What is in it                                                                       |
+|--------------- |----------------------------------------------------------------------------------- |
+| `main/`         | The program's entry point, the command line, and rendering (`Render.h`)             |
+| `gui/include/`  | The main window, the dialogs, settings, setups and sharing                          |
+| `gui/ui/`       | The Cambalache project, and the UI files and resources made from it                 |
+| `gels/include/` | Gel sources, the scanner (`SlitScan.h`), the recorder and video encoding            |
+| `maths/`        | Reserved                                                                            |
+| `playground/`   | Experiments, including `SSTest.cpp`, where the slit-scan algorithm began            |
+| `docs/`         | Notes, and the images in this README                                                |
+| `data/`         | Desktop entry, AppStream metadata and icon                                          |
+| `packaging/`    | The Flatpak manifest and the AUR packages                                           |
+| `third_party/`  | Hekate, the command-line parser (a git submodule, used when Hekate isn't installed) |
 
 
 ## How it fits together

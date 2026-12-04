@@ -101,7 +101,7 @@ CMAKE_COMMON += -DSLITSCAN_REGENERATE_UI=OFF -DENABLE_PLAYGROUND=OFF
 endif
 
 .DEFAULT_GOAL := build
-.PHONY: help version build-dir deps configure build debug run run-debug install uninstall \
+.PHONY: help version build-dir deps need-hekate configure build debug run run-debug install uninstall \
         readme readme-check dist tag tag-push \
         flatpak-deps flatpak-build flatpak flatpak-run flatpak-shell \
         flatpak-repo flatpak-lint flatpak-lint-repo flatpak-bundle \
@@ -121,8 +121,14 @@ version: ## Print the version from CMakeLists.txt
 build-dir: ## Print the build directories used on this machine
 	@echo "$(BUILD_DIR) $(DEBUG_DIR)$(if $(IN_VM),  (VM: $(OS_NAME)),)"
 
-deps: ## Install build dependencies (Arch, via aura)
+deps: ## Install build dependencies (Arch, via aura), hekate from the AUR
 	aura -S --needed clang cmake ninja gtkmm-4.0 opencv yaml-cpp libzip ffmpeg
+	pacman -Qq hekate >/dev/null 2>&1 || aura -A hekate
+
+# makepkg -s installs repo packages only; hekate is in the AUR.
+need-hekate:
+	@pacman -Qq hekate >/dev/null 2>&1 || \
+	  { echo "hekate is not installed; run 'aura -A hekate' (or 'make deps')."; exit 1; }
 
 # --------------------------------------------------------------- build -------
 
@@ -259,13 +265,6 @@ aur-prepare: ## Set pkgver, update checksums and .SRCINFO for slit-scan
 	@git ls-remote --exit-code --tags $(GITHUB_REMOTE) $(TAG) >/dev/null || \
 	  { echo "$(TAG) is not on $(GITHUB_REMOTE); run 'make tag tag-push' first."; exit 1; }
 	sed -i -E 's/^pkgver=.*/pkgver=$(VERSION)/; s/^pkgrel=.*/pkgrel=$(PKGREL)/' $(AUR_SRC)/PKGBUILD
-	@hk=$$(git rev-parse $(TAG):$(HEKATE_DIR) 2>/dev/null) || \
-	  { echo "$(TAG) records no $(HEKATE_DIR) submodule"; exit 1; }; \
-	  hktag=$$(git -C $(HEKATE_DIR) describe --tags --exact-match $$hk 2>/dev/null) || \
-	  { echo "$(TAG) pins hekate at $$hk, which is not a hekate release tag;"; \
-	    echo "check out a tag in $(HEKATE_DIR) and commit that first."; exit 1; }; \
-	  echo "hekate: $$hktag ($$hk)"; \
-	  sed -i -E "s/^_hekate_tag=.*/_hekate_tag=$$hktag/" $(AUR_SRC)/PKGBUILD
 	cp $(AUR_SRC)/PKGBUILD $(AUR_DEST)/PKGBUILD
 	cd $(AUR_DEST) && updpkgsums && makepkg --printsrcinfo > .SRCINFO
 	cp $(AUR_DEST)/PKGBUILD $(AUR_SRC)/PKGBUILD
@@ -274,7 +273,7 @@ aur-prepare: ## Set pkgver, update checksums and .SRCINFO for slit-scan
 aur-check: ## Lint all three PKGBUILDs with namcap
 	namcap $(AUR_SRC)/PKGBUILD $(AUR_SRC_GIT)/PKGBUILD $(AUR_SRC_BIN)/PKGBUILD
 
-aur-test: aur-prepare ## Build the slit-scan package in a scratch copy
+aur-test: need-hekate aur-prepare ## Build the slit-scan package in a scratch copy
 	@tmp=$$(mktemp -d) && cp $(AUR_DEST)/PKGBUILD $$tmp/ && \
 	  cd $$tmp && makepkg -sf --noconfirm && namcap *.pkg.tar.zst; \
 	  status=$$?; rm -rf $$tmp; exit $$status

@@ -161,12 +161,14 @@ Its settings are kept apart from a distribution package's, under
 | libzip              | sharing setups (=.hal= files)          |
 | FreeType, GLib      | text, resources                      |
 | FFmpeg              | recording (strongly recommended)     |
+| Hekate 0.3 or newer | the command line (or the submodule)  |
 | Cambalache          | only for changing the UI design      |
 
 On Arch Linux:
 
 #+begin_src shell
 sudo pacman -S clang cmake ninja gtkmm-4.0 opencv yaml-cpp libzip ffmpeg
+aura -A hekate
 #+end_src
 
 =make deps= does the same through [[https://github.com/fosskers/aura][aura]], if you have it.
@@ -180,13 +182,19 @@ codecs and no control over encoding speed (see [[#recording][Recording]]).
 
 ** Build and run
 
-The command-line parser, [[https://github.com/flajann2/hekate][Hekate]], is a git submodule in
-=third_party/hekate=. Clone with =--recurse-submodules=, or fetch it
+The command-line parser, [[https://github.com/flajann2/hekate][Hekate]], is header-only. On Arch it is in
+the AUR (=hekate=, or =hekate-git=), and CMake uses it when it is
+installed. Elsewhere it comes from the git submodule in
+=third_party/hekate=: clone with =--recurse-submodules=, or fetch it
 in a clone you already have:
 
 #+begin_src shell
 git submodule update --init
 #+end_src
+
+=-DSLITSCAN_HEKATE=SYSTEM= insists on the installed Hekate (the AUR
+packages build this way), and =-DSLITSCAN_HEKATE=BUNDLED= on the
+submodule; the default, =AUTO=, takes the installed one if it is there.
 
 Then:
 
@@ -870,7 +878,7 @@ same program, built both ways, will not match pixel for pixel.
 | =docs/=         | Notes, and the images in this README                                   |
 | =data/=         | Desktop entry, AppStream metadata and icon                             |
 | =packaging/=    | The Flatpak manifest and the AUR packages                              |
-| =third_party/=  | Hekate, the command-line parser (a git submodule)                     |
+| =third_party/=  | Hekate, the command-line parser (a git submodule, used when Hekate isn't installed) |
 
 ** How it fits together
 

@@ -18,7 +18,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Project name and version
-project(slit-scan VERSION 0.3.0 LANGUAGES CXX C)
+project(slit-scan VERSION 0.3.1 LANGUAGES CXX C)
 
 # The application's ID, which names its desktop file, icon and
 # metadata, and which Wayland and Flatpak know it by.
@@ -30,19 +30,55 @@ configure_file(
   "${CMAKE_BINARY_DIR}/generated/Version.h"
   @ONLY)
 
-# Hekate, the command-line parser: a git submodule in third_party/.
-if(NOT EXISTS "${CMAKE_SOURCE_DIR}/third_party/hekate/include/hekate/hekate.h")
-  message(FATAL_ERROR
-    "third_party/hekate is empty: the submodule has not been fetched.\n"
-    "Run: git submodule update --init")
+# Hekate, the command-line parser. Installed (the AUR's hekate or
+# hekate-git, or `make install` in hekate) or the git submodule in
+# third_party/, which the Flatpak and distros without a hekate
+# package use.
+#   SLITSCAN_HEKATE=AUTO     installed if found, else the submodule
+#   SLITSCAN_HEKATE=SYSTEM   installed only (the AUR packages)
+#   SLITSCAN_HEKATE=BUNDLED  the submodule only
+set(SLITSCAN_HEKATE_MIN 0.3)
+set(SLITSCAN_HEKATE AUTO CACHE STRING "Hekate to use: AUTO, SYSTEM or BUNDLED")
+set_property(CACHE SLITSCAN_HEKATE PROPERTY STRINGS AUTO SYSTEM BUNDLED)
+
+if(NOT SLITSCAN_HEKATE STREQUAL "BUNDLED")
+  if(SLITSCAN_HEKATE STREQUAL "SYSTEM")
+    find_package(hekate CONFIG REQUIRED)
+  else()
+    find_package(hekate CONFIG QUIET)
+  endif()
+  if(hekate_FOUND AND hekate_VERSION VERSION_LESS SLITSCAN_HEKATE_MIN)
+    if(SLITSCAN_HEKATE STREQUAL "SYSTEM")
+      message(FATAL_ERROR "Hekate ${hekate_VERSION} is installed; "
+        "Slit Scan needs ${SLITSCAN_HEKATE_MIN} or newer.")
+    endif()
+    message(STATUS "Installed Hekate ${hekate_VERSION} is older than "
+      "${SLITSCAN_HEKATE_MIN}; using the submodule")
+    set(hekate_FOUND FALSE)
+  endif()
 endif()
-# Only its headers are used, so it is not added as a subproject:
-# that would bring its install rules along, and our packages would
-# install hekate's headers and CMake files too.
-add_library(hekate INTERFACE)
-add_library(hekate::hekate ALIAS hekate)
-target_include_directories(hekate SYSTEM INTERFACE
-  "${CMAKE_SOURCE_DIR}/third_party/hekate/include")
+
+# slitscan_hekate is whichever Hekate was chosen; an older installed
+# one, passed over, still defines hekate::hekate, so that name is not
+# reused for the submodule.
+add_library(slitscan_hekate INTERFACE)
+if(hekate_FOUND)
+  message(STATUS "Hekate ${hekate_VERSION}: installed (${hekate_DIR})")
+  target_link_libraries(slitscan_hekate INTERFACE hekate::hekate)
+else()
+  if(NOT EXISTS "${CMAKE_SOURCE_DIR}/third_party/hekate/include/hekate/hekate.h")
+    message(FATAL_ERROR
+      "Hekate is not installed, and third_party/hekate is empty: the "
+      "submodule has not been fetched.\n"
+      "Install it (Arch: aura -A hekate), or run: git submodule update --init")
+  endif()
+  message(STATUS "Hekate: submodule in third_party/hekate")
+  # Only its headers are used, so it is not added as a subproject:
+  # that would bring its install rules along, and our packages would
+  # install hekate's headers and CMake files too.
+  target_include_directories(slitscan_hekate SYSTEM INTERFACE
+    "${CMAKE_SOURCE_DIR}/third_party/hekate/include")
+endif()
 
 find_package(yaml-cpp REQUIRED)
 include_directories(${YAML_CPP_INCLUDE_DIRS})

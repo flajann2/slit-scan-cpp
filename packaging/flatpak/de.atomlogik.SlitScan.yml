@@ -1,19 +1,3 @@
-# Flatpak manifest for SlitScan.
-#
-# Local build and install (from the top of the repository):
-#
-#   flatpak-builder --user --install --force-clean \
-#       build-flatpak packaging/flatpak/de.atomlogik.SlitScan.yml
-#   flatpak run de.atomlogik.SlitScan
-#
-# The runtime ships GTK and glib but not the C++ bindings, OpenCV,
-# yaml-cpp, libzip or an ffmpeg with H.264/H.265, so those are built here.
-# The first build takes a while (OpenCV and the encoders); later builds
-# reuse the cache and only rebuild the app.
-#
-# Licensing: x264 and x265 are GPL, so the bundle as a whole is
-# distributed under the GPL. Slit Scan's own code stays MIT.
-
 id: de.atomlogik.SlitScan
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -218,22 +202,7 @@ modules:
       - -DENABLE_PLAYGROUND=OFF
       - -DSLITSCAN_REGENERATE_UI=OFF
     sources:
-      ### Flathub. A git source checks out submodules as well, so
-      ### hekate (third_party/hekate) comes along by itself.
-      ### - type: git
-      ###   url: https://github.com/flajann2/slit-scan-cpp.git
-      ###   tag: v0.2.2
-      ###   commit: <full commit hash of the tag>
-
-      ### Local. The folder as it is, so the hekate submodule must
-      ### be checked out: git submodule update --init
-      - type: dir
-        path: ../..
-        skip:
-          - build
-          - build-flatpak
-          - .flatpak-builder
-          - .jj
-          - .git
-          - CMakeCache.txt
-          - CMakeFiles
+      - type: git
+        url: https://github.com/flajann2/slit-scan-cpp.git
+        tag: v0.3.2
+        commit: cb308848b175afa0fd44f79fc52ce383f06c1676     

@@ -73,6 +73,11 @@ FLATPAK_ARCH  ?= $(shell flatpak --default-arch)
 # The runtime the manifest asks for, so flatpak-deps installs that one.
 FLATPAK_RUNTIME := $(shell sed -nE "s/^runtime-version: *'?([^']+)'?.*/\1/p" $(FLATPAK_YML))
 
+# For FLATHUB_DIR, set this to what your local setup or environment is.
+# You can do this from an environment variable.
+FLATHUB_DIR   ?= /development/flathub
+FLATHUB_YML   := $(FLATHUB_DIR)/$(notdir $(FLATPAK_YML))
+
 AUR_SRC       := packaging/aur/$(PKG_NAME)
 AUR_SRC_GIT   := packaging/aur/$(PKG_GIT)
 AUR_DEST      := $(AUR_ROOT)/$(PKG_NAME)
@@ -105,7 +110,7 @@ endif
         readme readme-check dist tag tag-push \
         flatpak-deps flatpak-build flatpak flatpak-run flatpak-shell \
         flatpak-repo flatpak-lint flatpak-lint-repo flatpak-bundle \
-        flatpak-uninstall \
+        flatpak-uninstall flathub-sync \
         aur-prepare aur-check aur-test aur-publish \
         aur-prepare-git aur-publish-git aur-prepare-bin aur-publish-bin release \
         clean clean-flatpak clean-aur distclean
@@ -257,6 +262,21 @@ flatpak-bundle: flatpak-repo ## Single-file .flatpak to hand to someone
 	@mkdir -p dist
 	flatpak build-bundle $(FLATPAK_REPO) $(BUNDLE) $(APP_ID)
 	@echo "Created $(BUNDLE); install it with 'flatpak install --user $(BUNDLE)'"
+
+flathub-branch: ## Check the Flathub clone is on the slit-scan branch
+	@test -f $(FLATHUB_YML) || { \
+	  echo "$(FLATHUB_YML) not found."; \
+	  echo "The clone is probably not on the slit-scan branch:"; \
+	  echo "  cd $(FLATHUB_DIR) && jj new slit-scan"; \
+	  exit 1; }
+
+flathub-sync: flathub-branch ## Diff the repo's manifest against the Flathub submission copy
+	@diff -u $(FLATPAK_YML) $(FLATHUB_YML) && echo "In sync."
+
+flathub-copy: flathub-branch ## Copy the manifest to the Flathub clone if out of sync
+	@cmp -s $(FLATPAK_YML) $(FLATHUB_YML) && echo "In sync; nothing to copy." || { \
+	  echo "Copying $(FLATPAK_YML) -> $(FLATHUB_YML)"; \
+	  cp $(FLATPAK_YML) $(FLATHUB_YML); }
 
 # ----------------------------------------------------- AUR: slit-scan --------
 
